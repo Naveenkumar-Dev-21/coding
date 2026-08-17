@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Linked List Visualizer</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --bg-grad-1: #0f172a;
+    --bg-grad-2: #131c33;
+    --panel: #172033;
+    --panel-2: #1e293b;
+    --border: #2b3a55;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #6366f1;
+    --node: #1e293b;
+    --node-border: #47597a;
+    --visit: #f59e0b;   /* amber - being visited */
+    --path: #a855f7;    /* purple - on path / new */
+    --found: #22c55e;   /* green - found / result */
+    --target: #ef4444;  /* red - delete / target */
+    --edge: #47597a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text);
+    background: radial-gradient(1200px 800px at 20% -10%, var(--bg-grad-2), var(--bg-grad-1) 55%, var(--bg));
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 0;
+  }
+
+  /* ---- Header ---- */
+  header {
+    padding: 12px 22px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(6px);
+    z-index: 10;
+  }
+  .header-left {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: 0.3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  header .subtitle { color: var(--muted); font-size: 13px; }
+
+  .nav-tabs {
+    display: flex;
+    gap: 8px;
+    background: var(--panel);
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .nav-btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .nav-btn:hover { color: var(--text); background: var(--panel-2); }
+  .nav-btn.active {
+    color: #06121f;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    box-shadow: 0 2px 8px rgba(56, 189, 248, 0.25);
+  }
+
+  .main {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ---- Controls Sidebar ---- */
+  .controls {
+    width: 310px;
+    flex-shrink: 0;
+    padding: 16px;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(23,32,51,0.7), rgba(15,23,42,0.4));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .group {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .group h2 {
+    margin: 0 0 10px;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .row:last-child { margin-bottom: 0; }
+
+  input[type="text"], input[type="number"] {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type="text"]:focus, input[type="number"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+  }
+
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform .08s, background .15s, border-color .15s, opacity .15s;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: #26344d; border-color: #3b4d70; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  button.primary {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    border: none;
+    color: #06121f;
+  }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+  button.danger { border-color: #7f1d1d; }
+  button.danger:hover:not(:disabled) { background: #3b1d1d; border-color: #b91c1c; }
+
+  button.purple {
+    background: linear-gradient(90deg, #9333ea, #a855f7);
+    border: none;
+    color: #fff;
+  }
+  button.purple:hover:not(:disabled) { filter: brightness(1.1); }
+
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .type-toggle {
+    display: flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .type-toggle button {
+    flex: 1;
+    padding: 6px 4px;
+    font-size: 12px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 5px;
+  }
+  .type-toggle button.active {
+    background: var(--accent);
+    color: #06121f;
+  }
+
+  .hint { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+
+  /* ---- Canvas & Viewport Stage ---- */
+  .stage-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .stats {
+    display: flex;
+    gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.4);
+  }
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .stat b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .legend { margin-left: auto; display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend .item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .legend .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  .stage {
+    flex: 1;
+    position: relative;
+    overflow: auto;
+    display: flex;
+    align-items: center;
+    padding: 40px 60px;
+  }
+
+  #arrowSvg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .node-track {
+    display: flex;
+    align-items: center;
+    gap: 55px;
+    position: relative;
+    z-index: 2;
+    min-width: max-content;
+    padding: 50px 20px;
+  }
+
+  /* ---- Node Component ---- */
+  .ll-node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .pointer-badges {
+    position: absolute;
+    top: -42px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    z-index: 5;
+  }
+  .badge {
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    animation: bounce 0.4s ease;
+  }
+  .badge-head { background: var(--accent); color: #06121f; }
+  .badge-tail { background: var(--accent-2); color: #fff; }
+  .badge-curr { background: var(--visit); color: #000; }
+  .badge-prev { background: #ec4899; color: #fff; }
+  .badge-next { background: var(--found); color: #000; }
+  .badge-slow { background: #8b5cf6; color: #fff; }
+  .badge-fast { background: #f43f5e; color: #fff; }
+  .badge-target { background: var(--target); color: #fff; }
+
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
+  .node-box {
+    display: flex;
+    border-radius: 10px;
+    border: 2px solid var(--node-border);
+    background: var(--node);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+    transition: all 0.25s ease;
+    min-width: 95px;
+  }
+
+  .ll-node.visiting .node-box {
+    border-color: var(--visit);
+    box-shadow: 0 0 20px rgba(245, 158, 11, 0.45);
+    transform: scale(1.06);
+  }
+  .ll-node.found .node-box {
+    border-color: var(--found);
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.5);
+    transform: scale(1.06);
+  }
+  .ll-node.target .node-box {
+    border-color: var(--target);
+    box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+    transform: scale(1.06);
+  }
+  .ll-node.path .node-box {
+    border-color: var(--path);
+    box-shadow: 0 0 20px rgba(168, 85, 247, 0.5);
+    animation: pop 0.35s ease-out;
+  }
+
+  @keyframes pop {
+    0%   { transform: scale(0.1); opacity: 0; }
+    70%  { transform: scale(1.15); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .node-data {
+    padding: 10px 14px;
+    font-weight: 700;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--panel);
+    min-width: 42px;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .node-ptr {
+    padding: 6px 9px;
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 10.5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-left: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.5);
+    color: var(--accent);
+    min-width: 46px;
+  }
+  .node-ptr.prev-ptr {
+    border-left: none;
+    border-right: 1px solid var(--border);
+    color: #ec4899;
+  }
+
+  .address-tag {
+    position: absolute;
+    bottom: -22px;
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 10.5px;
+    color: var(--muted);
+    letter-spacing: 0.3px;
+  }
+
+  .index-tag {
+    position: absolute;
+    bottom: -38px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #64748b;
+  }
+
+  .null-node {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 2px dashed var(--border);
+    background: rgba(15, 23, 42, 0.5);
+    color: var(--muted);
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-weight: 600;
+    font-size: 12.5px;
+  }
+
+  /* ---- Player & Playback Control Bar ---- */
+  .player-bar {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .playback-buttons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ctrl-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+  }
+
+  .progress-wrap {
+    flex: 1;
+    max-width: 360px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .step-text {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    min-width: 75px;
+  }
+  .progress-bg {
+    flex: 1;
+    height: 6px;
+    background: var(--bg);
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    width: 0%;
+    transition: width 0.2s ease;
+  }
+
+  .slider-row { display: flex; align-items: center; gap: 8px; }
+  .slider-row label { font-size: 12px; color: var(--muted); }
+
+  /* ---- Output & Code Log Sidebar ---- */
+  .code-sidebar {
+    width: 320px;
+    flex-shrink: 0;
+    border-left: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(23,32,51,0.8), rgba(15,23,42,0.6));
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .code-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-weight: 700;
+    background: var(--panel);
+  }
+
+  .code-view {
+    flex: 1;
+    padding: 12px;
+    overflow-y: auto;
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    background: #090e1a;
+  }
+  .code-line {
+    padding: 2px 8px;
+    border-radius: 4px;
+    color: #64748b;
+    white-space: pre;
+  }
+  .code-line.active {
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--accent);
+    font-weight: 600;
+    border-left: 3px solid var(--accent);
+  }
+
+  .output {
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+    height: 130px;
+    overflow-y: auto;
+    padding: 10px 14px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .output .line { color: var(--muted); margin-bottom: 3px; }
+  .output .line b { color: var(--text); }
+  .output .line.ok b { color: var(--found); }
+  .output .line.err b { color: var(--target); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header Navigation -->
+  <header>
+    <div class="header-left">
+      <h1>Linked List Visualizer</h1>
+      <span class="subtitle">Interactive step-by-step pointers &amp; memory visualizer</span>
+    </div>
+    <div class="nav-tabs">
+      <a href="index.html" class="nav-btn">🌳 Binary Search Tree</a>
+      <a href="linked_list.html" class="nav-btn active">🔗 Linked List</a>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- Controls Sidebar -->
+    <aside class="controls">
+      <!-- List Type Selection -->
+      <div class="group">
+        <h2>List Structure</h2>
+        <div class="type-toggle">
+          <button id="typeSingly" class="active">Singly</button>
+          <button id="typeDoubly">Doubly</button>
+          <button id="typeCircular">Circular</button>
+        </div>
+      </div>
+
+      <!-- Insertion Group -->
+      <div class="group">
+        <h2>Insert</h2>
+        <div class="row">
+          <input type="number" id="insertVal" placeholder="Value (e.g. 42)" value="42" />
+        </div>
+        <div class="btn-grid">
+          <button class="primary" id="btnInsertHead">Head</button>
+          <button class="primary" id="btnInsertTail">Tail</button>
+        </div>
+        <div class="row" style="margin-top: 8px">
+          <input type="number" id="insertIdx" placeholder="Index" value="1" min="0" />
+          <button id="btnInsertIdx">At Index</button>
+        </div>
+      </div>
+
+      <!-- Deletion Group -->
+      <div class="group">
+        <h2>Delete</h2>
+        <div class="btn-grid">
+          <button class="danger" id="btnDeleteHead">Head</button>
+          <button class="danger" id="btnDeleteTail">Tail</button>
+        </div>
+        <div class="row" style="margin-top: 8px">
+          <input type="number" id="deleteIdx" placeholder="Index" value="0" min="0" />
+          <button class="danger" id="btnDeleteIdx">At Index</button>
+        </div>
+        <div class="row">
+          <input type="number" id="deleteVal" placeholder="Value" value="42" />
+          <button class="danger" id="btnDeleteVal">By Value</button>
+        </div>
+      </div>
+
+      <!-- Search & Update Group -->
+      <div class="group">
+        <h2>Search &amp; Access</h2>
+        <div class="row">
+          <input type="number" id="searchVal" placeholder="Value" value="25" />
+          <button id="btnSearch" style="border-color: var(--found); color: var(--found);">Search</button>
+        </div>
+        <div class="row">
+          <input type="number" id="updateIdx" placeholder="Idx" value="0" min="0" style="width: 55px;" />
+          <input type="number" id="updateVal" placeholder="New Val" value="99" />
+          <button id="btnUpdate">Update</button>
+        </div>
+      </div>
+
+      <!-- Algorithms Group -->
+      <div class="group">
+        <h2>Algorithms &amp; Utilities</h2>
+        <div class="btn-grid">
+          <button class="purple" id="btnReverse">↺ Reverse</button>
+          <button id="btnMiddle">🎯 Middle</button>
+        </div>
+        <div class="btn-grid" style="margin-top: 8px">
+          <button id="btnRandom">🎲 Random</button>
+          <button id="btnClear">🧹 Clear</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Stage Area -->
+    <div class="stage-wrap">
+      <!-- Stats & Legend Bar -->
+      <div class="stats">
+        <div class="stat">Size: <b id="statSize">0</b></div>
+        <div class="stat">Type: <b id="statType">Singly</b></div>
+        <div class="stat">Head: <b id="statHead">NULL</b></div>
+        <div class="stat">Tail: <b id="statTail">NULL</b></div>
+
+        <div class="legend">
+          <div class="item"><span class="dot" style="background: var(--visit)"></span> Visiting</div>
+          <div class="item"><span class="dot" style="background: var(--found)"></span> Found</div>
+          <div class="item"><span class="dot" style="background: var(--path)"></span> New / Path</div>
+          <div class="item"><span class="dot" style="background: var(--target)"></span> Target</div>
+        </div>
+      </div>
+
+      <!-- Canvas Stage -->
+      <div class="stage" id="stage">
+        <svg id="arrowSvg">
+          <defs>
+            <marker id="arrNext" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrPrev" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#ec4899" />
+            </marker>
+            <marker id="arrCirc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#c084fc" />
+            </marker>
+          </defs>
+        </svg>
+
+        <div class="node-track" id="nodeTrack"></div>
+      </div>
+
+      <!-- Player Controls -->
+      <div class="player-bar">
+        <div class="playback-buttons">
+          <button class="ctrl-btn" id="btnReset" title="Reset">⏮</button>
+          <button class="ctrl-btn" id="btnPrev" title="Previous">◀</button>
+          <button class="ctrl-btn primary" id="btnPlay" title="Play / Pause">▶</button>
+          <button class="ctrl-btn" id="btnNext" title="Next">▶</button>
+        </div>
+
+        <div class="progress-wrap">
+          <span class="step-text" id="stepText">Step 0/0</span>
+          <div class="progress-bg">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <label>Speed:</label>
+          <input type="range" id="speedSlider" min="0.25" max="3" step="0.25" value="1" />
+          <span id="speedVal" style="font-size:12px; color:var(--muted); min-width:32px">1.0x</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Code & Execution Log Sidebar -->
+    <aside class="code-sidebar">
+      <div class="code-header">Algorithm Pseudocode</div>
+      <div class="code-view" id="codeView"></div>
+      <div class="code-header">Execution Log</div>
+      <div class="output" id="outputLog"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+  let listType = 'singly';
+  let nodesData = [];
+  let animationSteps = [];
+  let currentStepIdx = 0;
+  let isPlaying = false;
+  let playTimer = null;
+  let speed = 1.0;
+
+  const PSEUDOCODE = {
+    insertHead: [
+      "newNode = new Node(data)",
+      "newNode.next = head",
+      "if (doubly) head.prev = newNode",
+      "head = newNode",
+      "if (circular) tail.next = head"
+    ],
+    insertTail: [
+      "newNode = new Node(data)",
+      "if (head == null) head = newNode",
+      "curr = head",
+      "while (curr.next != null) curr = curr.next",
+      "curr.next = newNode",
+      "if (doubly) newNode.prev = curr"
+    ],
+    insertIdx: [
+      "newNode = new Node(data)",
+      "if (index == 0) insertHead(data)",
+      "curr = head",
+      "for i = 0 to index - 2:",
+      "    curr = curr.next",
+      "newNode.next = curr.next",
+      "curr.next = newNode"
+    ],
+    deleteHead: [
+      "if (head == null) return error",
+      "temp = head",
+      "head = head.next",
+      "if (head != null and doubly) head.prev = null",
+      "free(temp)"
+    ],
+    deleteTail: [
+      "if (head == null) return error",
+      "if (head.next == null) head = null",
+      "curr = head",
+      "while (curr.next.next != null) curr = curr.next",
+      "curr.next = null"
+    ],
+    deleteIdx: [
+      "if (index == 0) deleteHead()",
+      "curr = head",
+      "for i = 0 to index - 2:",
+      "    curr = curr.next",
+      "temp = curr.next",
+      "curr.next = temp.next",
+      "free(temp)"
+    ],
+    search: [
+      "curr = head; index = 0",
+      "while (curr != null):",
+      "    if (curr.val == target) return index",
+      "    curr = curr.next; index++",
+      "return -1 (Not Found)"
+    ],
+    reverse: [
+      "prev = null, curr = head, next = null",
+      "while (curr != null):",
+      "    next = curr.next",
+      "    curr.next = prev",
+      "    prev = curr",
+      "    curr = next",
+      "head = prev"
+    ],
+    findMiddle: [
+      "slow = head, fast = head",
+      "while (fast != null && fast.next != null):",
+      "    slow = slow.next",
+      "    fast = fast.next.next",
+      "return slow (Middle Node)"
+    ]
+  };
+
+  function genHex() {
+    return '0x' + Math.floor(0x1000 + Math.random() * 0xefff).toString(16).toUpperCase();
+  }
+
+  function log(msg, type = 'info') {
+    const out = document.getElementById('outputLog');
+    const div = document.createElement('div');
+    div.className = 'line ' + (type === 'ok' ? 'ok' : type === 'err' ? 'err' : '');
+    div.innerHTML = `<b>•</b> ${msg}`;
+    out.appendChild(div);
+    out.scrollTop = out.scrollHeight;
+  }
+
+  function initList() {
+    nodesData = [
+      { id: 'n0', val: 12, address: '0x10A4' },
+      { id: 'n1', val: 25, address: '0x10B8' },
+      { id: 'n2', val: 42, address: '0x10CC' },
+      { id: 'n3', val: 89, address: '0x10E0' }
+    ];
+    renderStep({
+      nodes: nodesData,
+      pointers: { head: 0, tail: nodesData.length - 1 }
+    });
+    renderCode(['// Select an operation to visualize']);
+    log('Initialized linked list with 4 default nodes.', 'ok');
+  }
+
+  function setSteps(steps) {
+    animationSteps = steps;
+    currentStepIdx = 0;
+    updatePlayer();
+    if (steps.length > 0) applyStep(0);
+  }
+
+  function applyStep(idx) {
+    if (idx < 0 || idx >= animationSteps.length) return;
+    currentStepIdx = idx;
+    const s = animationSteps[idx];
+
+    if (s.pseudocodeKey && PSEUDOCODE[s.pseudocodeKey]) {
+      renderCode(PSEUDOCODE[s.pseudocodeKey], s.lineIdx);
+    }
+    if (s.logMsg) {
+      log(s.logMsg, s.logType || 'info');
+    }
+
+    renderStep(s);
+    updatePlayer();
+  }
+
+  function play() {
+    if (isPlaying) return;
+    isPlaying = true;
+    document.getElementById('btnPlay').textContent = '⏸';
+    const interval = Math.max(150, 1000 / speed);
+    playTimer = setInterval(() => {
+      if (currentStepIdx < animationSteps.length - 1) {
+        applyStep(currentStepIdx + 1);
+      } else {
+        pause();
+      }
+    }, interval);
+  }
+
+  function pause() {
+    isPlaying = false;
+    document.getElementById('btnPlay').textContent = '▶';
+    if (playTimer) clearInterval(playTimer);
+  }
+
+  function updatePlayer() {
+    const total = animationSteps.length;
+    document.getElementById('stepText').textContent = `Step ${total ? currentStepIdx + 1 : 0}/${total}`;
+    const pct = total > 1 ? (currentStepIdx / (total - 1)) * 100 : 0;
+    document.getElementById('progressFill').style.width = `${pct}%`;
+
+    document.getElementById('btnPrev').disabled = currentStepIdx <= 0;
+    document.getElementById('btnNext').disabled = currentStepIdx >= total - 1;
+    document.getElementById('btnReset').disabled = currentStepIdx === 0;
+  }
+
+  function renderStep(step) {
+    const track = document.getElementById('nodeTrack');
+    track.innerHTML = '';
+
+    const nodes = step.nodes || nodesData;
+    const highlights = step.highlights || {};
+    const pointers = step.pointers || {};
+
+    // Update stats bar
+    document.getElementById('statSize').textContent = nodes.length;
+    document.getElementById('statType').textContent = listType.toUpperCase();
+    document.getElementById('statHead').textContent = nodes.length ? nodes[0].address : 'NULL';
+    document.getElementById('statTail').textContent = nodes.length ? nodes[nodes.length - 1].address : 'NULL';
+
+    if (nodes.length === 0) {
+      track.innerHTML = '<div class="null-node">HEAD ➔ NULL</div>';
+      drawArrows([], step);
+      return;
+    }
+
+    nodes.forEach((n, i) => {
+      const nodeEl = document.createElement('div');
+      nodeEl.className = 'll-node' + (highlights[n.id] ? ` ${highlights[n.id]}` : '');
+      nodeEl.id = `dom_${n.id}`;
+
+      // Badges
+      const badgeWrap = document.createElement('div');
+      badgeWrap.className = 'pointer-badges';
+      for (const [pName, pIdx] of Object.entries(pointers)) {
+        if (pIdx === i) {
+          const badge = document.createElement('span');
+          badge.className = `badge badge-${pName.toLowerCase()}`;
+          badge.textContent = pName.toUpperCase();
+          badgeWrap.appendChild(badge);
+        }
+      }
+      nodeEl.appendChild(badgeWrap);
+
+      // Node box
+      const box = document.createElement('div');
+      box.className = 'node-box';
+
+      if (listType === 'doubly') {
+        const prevPtr = document.createElement('div');
+        prevPtr.className = 'node-ptr prev-ptr';
+        const pAddr = i > 0 ? nodes[i - 1].address : 'NULL';
+        prevPtr.innerHTML = `<span style="font-size:8px; opacity:0.6">PREV</span>${pAddr.slice(-4)}`;
+        box.appendChild(prevPtr);
+      }
+
+      const dataField = document.createElement('div');
+      dataField.className = 'node-data';
+      dataField.textContent = n.val;
+      box.appendChild(dataField);
+
+      const nextPtr = document.createElement('div');
+      nextPtr.className = 'node-ptr';
+      const nAddr = i < nodes.length - 1 ? nodes[i + 1].address : (listType === 'circular' ? nodes[0].address : 'NULL');
+      nextPtr.innerHTML = `<span style="font-size:8px; opacity:0.6">NEXT</span>${nAddr.slice(-4)}`;
+      box.appendChild(nextPtr);
+
+      nodeEl.appendChild(box);
+
+      const addrTag = document.createElement('div');
+      addrTag.className = 'address-tag';
+      addrTag.textContent = n.address;
+      nodeEl.appendChild(addrTag);
+
+      const idxTag = document.createElement('div');
+      idxTag.className = 'index-tag';
+      idxTag.textContent = `[${i}]`;
+      nodeEl.appendChild(idxTag);
+
+      track.appendChild(nodeEl);
+    });
+
+    if (listType !== 'circular') {
+      const nullEl = document.createElement('div');
+      nullEl.className = 'null-node';
+      nullEl.textContent = 'NULL';
+      nullEl.id = 'dom_null';
+      track.appendChild(nullEl);
+    }
+
+    requestAnimationFrame(() => drawArrows(nodes, step));
+  }
+
+  function drawArrows(nodes, step) {
+    const svg = document.getElementById('arrowSvg');
+    const defs = svg.querySelector('defs').outerHTML;
+    svg.innerHTML = defs;
+
+    if (nodes.length === 0) return;
+    const stageRect = document.getElementById('stage').getBoundingClientRect();
+
+    for (let i = 0; i < nodes.length; i++) {
+      const currEl = document.getElementById(`dom_${nodes[i].id}`);
+      if (!currEl) continue;
+      const currRect = currEl.getBoundingClientRect();
+
+      let targetEl = (i < nodes.length - 1)
+        ? document.getElementById(`dom_${nodes[i + 1].id}`)
+        : document.getElementById('dom_null');
+
+      if (listType === 'circular' && i === nodes.length - 1) {
+        targetEl = document.getElementById(`dom_${nodes[0].id}`);
+      }
+
+      if (targetEl) {
+        const targetRect = targetEl.getBoundingClientRect();
+        const isReversed = step && step.reversedPointers && step.reversedPointers.includes(i);
+
+        if (listType === 'circular' && i === nodes.length - 1 && nodes.length > 1) {
+          const startX = currRect.right - stageRect.left - 15;
+          const startY = currRect.bottom - stageRect.top + 5;
+          const endX = targetRect.left - stageRect.left + 15;
+          const endY = targetRect.bottom - stageRect.top + 5;
+
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', `M ${startX} ${startY} Q ${(startX + endX)/2} ${startY + 40} ${endX} ${endY}`);
+          path.setAttribute('fill', 'none');
+          path.setAttribute('stroke', '#c084fc');
+          path.setAttribute('stroke-width', '2.5');
+          path.setAttribute('stroke-dasharray', '5 3');
+          path.setAttribute('marker-end', 'url(#arrCirc)');
+          svg.appendChild(path);
+        } else if (isReversed) {
+          const startX = currRect.left - stageRect.left;
+          const startY = currRect.top + currRect.height / 2 - stageRect.top;
+          const endX = targetRect.right - stageRect.left;
+          const endY = targetRect.top + targetRect.height / 2 - stageRect.top;
+
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', startX); line.setAttribute('y1', startY);
+          line.setAttribute('x2', endX); line.setAttribute('y2', endY);
+          line.setAttribute('stroke', '#a855f7'); line.setAttribute('stroke-width', '3');
+          line.setAttribute('marker-end', 'url(#arrNext)');
+          svg.appendChild(line);
+        } else {
+          const startX = currRect.right - stageRect.left - 12;
+          const startY = currRect.top + currRect.height / 2 - stageRect.top + 2;
+          const endX = targetRect.left - stageRect.left + 4;
+          const endY = targetRect.top + targetRect.height / 2 - stageRect.top + 2;
+
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', startX); line.setAttribute('y1', startY);
+          line.setAttribute('x2', endX); line.setAttribute('y2', endY);
+          line.setAttribute('stroke', '#38bdf8'); line.setAttribute('stroke-width', '2.5');
+          line.setAttribute('marker-end', 'url(#arrNext)');
+          svg.appendChild(line);
+        }
+      }
+
+      if (listType === 'doubly' && i > 0) {
+        const prevEl = document.getElementById(`dom_${nodes[i - 1].id}`);
+        if (prevEl) {
+          const prevRect = prevEl.getBoundingClientRect();
+          const startX = currRect.left - stageRect.left + 12;
+          const startY = currRect.top + currRect.height / 2 - stageRect.top - 8;
+          const endX = prevRect.right - stageRect.left - 4;
+          const endY = prevRect.top + prevRect.height / 2 - stageRect.top - 8;
+
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', startX); line.setAttribute('y1', startY);
+          line.setAttribute('x2', endX); line.setAttribute('y2', endY);
+          line.setAttribute('stroke', '#ec4899'); line.setAttribute('stroke-width', '2.5');
+          line.setAttribute('marker-end', 'url(#arrPrev)');
+          svg.appendChild(line);
+        }
+      }
+    }
+  }
+
+  function renderCode(lines, activeLine = -1) {
+    const view = document.getElementById('codeView');
+    view.innerHTML = '';
+    lines.forEach((l, i) => {
+      const div = document.createElement('div');
+      div.className = 'code-line' + (i === activeLine ? ' active' : '');
+      div.textContent = l;
+      view.appendChild(div);
+    });
+  }
+
+  /* ---- Operations ---- */
+  function opInsertHead(val) {
+    const steps = [];
+    const newNode = { id: `n_${Date.now()}`, val, address: genHex() };
+
+    steps.push({
+      nodes: [newNode, ...nodesData],
+      highlights: { [newNode.id]: 'path' },
+      pointers: { new: 0, head: 1, tail: nodesData.length },
+      lineIdx: 0,
+      logMsg: `Created node ${newNode.address} (val: ${val})`,
+      pseudocodeKey: 'insertHead'
+    });
+
+    nodesData.unshift(newNode);
+    steps.push({
+      nodes: nodesData,
+      highlights: { [newNode.id]: 'found' },
+      pointers: { head: 0, tail: nodesData.length - 1 },
+      lineIdx: 3,
+      logMsg: `Updated head pointer to ${newNode.address}`,
+      pseudocodeKey: 'insertHead',
+      logType: 'ok'
+    });
+
+    setSteps(steps);
+    play();
+  }
+
+  function opInsertTail(val) {
+    if (nodesData.length === 0) return opInsertHead(val);
+    const steps = [];
+    const newNode = { id: `n_${Date.now()}`, val, address: genHex() };
+
+    steps.push({
+      nodes: [...nodesData, newNode],
+      highlights: { [newNode.id]: 'path' },
+      pointers: { head: 0, tail: nodesData.length - 1, new: nodesData.length },
+      lineIdx: 0,
+      logMsg: `Created new node ${newNode.address} (val: ${val})`,
+      pseudocodeKey: 'insertTail'
+    });
+
+    for (let i = 0; i < nodesData.length; i++) {
+      steps.push({
+        nodes: [...nodesData, newNode],
+        highlights: { [nodesData[i].id]: 'visiting', [newNode.id]: 'path' },
+        pointers: { head: 0, curr: i, new: nodesData.length },
+        lineIdx: 3,
+        logMsg: `Traversing node [${i}] (${nodesData[i].address})`,
+        pseudocodeKey: 'insertTail'
+      });
+    }
+
+    nodesData.push(newNode);
+    steps.push({
+      nodes: nodesData,
+      highlights: { [newNode.id]: 'found' },
+      pointers: { head: 0, tail: nodesData.length - 1 },
+      lineIdx: 4,
+      logMsg: `Appended ${newNode.address} to tail`,
+      pseudocodeKey: 'insertTail',
+      logType: 'ok'
+    });
+
+    setSteps(steps);
+    play();
+  }
+
+  function opInsertIdx(val, idx) {
+    if (idx <= 0) return opInsertHead(val);
+    if (idx >= nodesData.length) return opInsertTail(val);
+
+    const steps = [];
+    const newNode = { id: `n_${Date.now()}`, val, address: genHex() };
+
+    for (let i = 0; i < idx; i++) {
+      steps.push({
+        nodes: nodesData,
+        highlights: { [nodesData[i].id]: 'visiting' },
+        pointers: { head: 0, curr: i },
+        lineIdx: 4,
+        logMsg: `Traversing to position index ${idx} (curr: [${i}])`,
+        pseudocodeKey: 'insertIdx'
+      });
+    }
+
+    nodesData.splice(idx, 0, newNode);
+    steps.push({
+      nodes: nodesData,
+      highlights: { [newNode.id]: 'found' },
+      pointers: { head: 0, new: idx, tail: nodesData.length - 1 },
+      lineIdx: 6,
+      logMsg: `Inserted ${newNode.address} at index [${idx}]`,
+      pseudocodeKey: 'insertIdx',
+      logType: 'ok'
+    });
+
+    setSteps(steps);
+    play();
+  }
+
+  function opDeleteHead() {
+    if (nodesData.length === 0) return log('Cannot delete from empty list!', 'err');
+    const steps = [];
+    const del = nodesData[0];
+
+    steps.push({
+      nodes: nodesData,
+      highlights: { [del.id]: 'target' },
+      pointers: { head: 0, tail: nodesData.length - 1 },
+      lineIdx: 1,
+      logMsg: `Target head node ${del.address} for removal`,
+      pseudocodeKey: 'deleteHead'
+    });
+
+    nodesData.shift();
+    steps.push({
+      nodes: nodesData,
+      highlights: nodesData.length ? { [nodesData[0].id]: 'found' } : {},
+      pointers: nodesData.length ? { head: 0, tail: nodesData.length - 1 } : {},
+      lineIdx: 2,
+      logMsg: `Freed node ${del.address}. Head updated.`,
+      pseudocodeKey: 'deleteHead',
+      logType: 'ok'
+    });
+
+    setSteps(steps);
+    play();
+  }
+
+  function opDeleteTail() {
+    if (nodesData.length <= 1) return opDeleteHead();
+    const steps = [];
+
+    for (let i = 0; i < nodesData.length; i++) {
+      const isLast = i === nodesData.length - 1;
+      steps.push({
+        nodes: nodesData,
+        highlights: { [nodesData[i].id]: isLast ? 'target' : 'visiting' },
+        pointers: { head: 0, curr: i },
+        lineIdx: 3,
+        logMsg: isLast ? `Reached tail node ${nodesData[i].address}` : `Traversing node [${i}]`,
+        pseudocodeKey: 'deleteTail'
+      });
+    }
+
+    const popped = nodesData.pop();
+    steps.push({
+      nodes: nodesData,
+      highlights: { [nodesData[nodesData.length - 1].id]: 'found' },
+      pointers: { head: 0, tail: nodesData.length - 1 },
+      lineIdx: 4,
+      logMsg: `Removed tail node ${popped.address}`,
+      pseudocodeKey: 'deleteTail',
+      logType: 'ok'
+    });
+
+    setSteps(steps);
+    play();
+  }
+
+  function opDeleteIdx(idx) {
+    if (idx < 0 || idx >= nodesData.length) return log(`Index ${idx} out of bounds`, 'err');
+    if (idx === 0) return opDeleteHead();
+
+    const steps = [];
+    for (let i = 0; i <= idx; i++) {
+      steps.push({
+        nodes: nodesData,
+        highlights: { [nodesData[i].id]: i === idx ? 'target' : 'visiting' },
+        pointers: { head: 0, curr: i },
+        lineIdx: 3,
+        logMsg: i === idx ? `Target node at index [${idx}]` : `Traversing node [${i}]`,
+        pseudocodeKey: 'deleteIdx'
+      });
+    }
+
+    const del = nodesData.splice(idx, 1)[0];
+    steps.push({
+      nodes: nodesData,
+      highlights: {},
+      pointers: { head: 0, tail: nodesData.length - 1 },
+      lineIdx: 5,
+      logMsg: `Deleted node ${del.address} at index [${idx}]`,
+      pseudocodeKey: 'deleteIdx',
+      logType: 'ok'
+    });
+
+    setSteps(steps);
+    play();
+  }
+
+  function opDeleteVal(val) {
+    const idx = nodesData.findIndex(n => n.val === val);
+    if (idx === -1) return log(`Value ${val} not found!`, 'err');
+    opDeleteIdx(idx);
+  }
+
+  function opSearch(target) {
+    if (nodesData.length === 0) return log('List is empty!', 'err');
+    const steps = [];
+    let found = false;
+
+    for (let i = 0; i < nodesData.length; i++) {
+      const match = nodesData[i].val === target;
+      steps.push({
+        nodes: nodesData,
+        highlights: { [nodesData[i].id]: match ? 'found' : 'visiting' },
+        pointers: { head: 0, curr: i },
+        lineIdx: 2,
+        logMsg: match ? `MATCH! Found ${target} at index [${i}]` : `Checking index [${i}] val: ${nodesData[i].val}`,
+        pseudocodeKey: 'search',
+        logType: match ? 'ok' : 'info'
+      });
+
+      if (match) { found = true; break; }
+    }
+
+    if (!found) {
+      steps.push({
+        nodes: nodesData,
+        highlights: {},
+        pointers: { head: 0 },
+        lineIdx: 4,
+        logMsg: `Value ${target} not present in list`,
+        pseudocodeKey: 'search',
+        logType: 'err'
+      });
+    }
+
+    setSteps(steps);
+    play();
+  }
+
+  function opReverse() {
+    if (nodesData.length <= 1) return log('Reverse complete (0 or 1 node).', 'ok');
+    const steps = [];
+    const revList = [...nodesData].reverse();
+    const revPtrs = [];
+
+    steps.push({
+      nodes: nodesData,
+      highlights: {},
+      pointers: { prev: null, curr: 0, next: 1 },
+      lineIdx: 0,
+      logMsg: 'Initialize pointers: prev = null, curr = head',
+      pseudocodeKey: 'reverse'
+    });
+
+    for (let i = 0; i < nodesData.length; i++) {
+      revPtrs.push(i);
+      steps.push({
+        nodes: nodesData,
+        highlights: { [nodesData[i].id]: 'found' },
+        pointers: { prev: i, curr: i, next: i < nodesData.length - 1 ? i + 1 : null },
+        reversedPointers: [...revPtrs],
+        lineIdx: 3,
+        logMsg: `Reversed link for node ${nodesData[i].address}`,
+        pseudocodeKey: 'reverse'
+      });
+    }
+
+    nodesData = revList;
+    steps.push({
+      nodes: nodesData,
+      highlights: { [nodesData[0].id]: 'found' },
+      pointers: { head: 0, tail: nodesData.length - 1 },
+      lineIdx: 6,
+      logMsg: 'Reversal complete! Updated head pointer.',
+      pseudocodeKey: 'reverse',
+      logType: 'ok'
+    });
+
+    setSteps(steps);
+    play();
+  }
+
+  function opFindMiddle() {
+    if (nodesData.length === 0) return;
+    const steps = [];
+    let slow = 0, fast = 0;
+
+    steps.push({
+      nodes: nodesData,
+      highlights: { [nodesData[0].id]: 'visiting' },
+      pointers: { head: 0, slow: 0, fast: 0 },
+      lineIdx: 0,
+      logMsg: 'Set slow = head, fast = head',
+      pseudocodeKey: 'findMiddle'
+    });
+
+    while (fast < nodesData.length && fast + 1 < nodesData.length) {
+      slow += 1;
+      fast += 2;
+      steps.push({
+        nodes: nodesData,
+        highlights: { [nodesData[slow].id]: 'found' },
+        pointers: { slow, fast: Math.min(fast, nodesData.length - 1) },
+        lineIdx: 2,
+        logMsg: `Slow at [${slow}] (${nodesData[slow].val}), Fast at [${Math.min(fast, nodesData.length - 1)}]`,
+        pseudocodeKey: 'findMiddle'
+      });
+    }
+
+    steps.push({
+      nodes: nodesData,
+      highlights: { [nodesData[slow].id]: 'found' },
+      pointers: { head: 0, slow },
+      lineIdx: 4,
+      logMsg: `Middle node is at index [${slow}] (val: ${nodesData[slow].val})`,
+      pseudocodeKey: 'findMiddle',
+      logType: 'ok'
+    });
+
+    setSteps(steps);
+    play();
+  }
+
+  function opUpdate(idx, newVal) {
+    if (idx < 0 || idx >= nodesData.length) return log(`Index ${idx} out of bounds`, 'err');
+    nodesData[idx].val = newVal;
+    renderStep({ nodes: nodesData, highlights: { [nodesData[idx].id]: 'found' }, pointers: { head: 0, curr: idx } });
+    log(`Updated node [${idx}] value to ${newVal}`, 'ok');
+  }
+
+  function genRandom() {
+    const len = Math.floor(Math.random() * 4) + 4;
+    nodesData = [];
+    for (let i = 0; i < len; i++) {
+      nodesData.push({ id: `n_${Date.now()}_${i}`, val: Math.floor(Math.random() * 90) + 10, address: genHex() });
+    }
+    setSteps([]);
+    renderStep({ nodes: nodesData, pointers: { head: 0, tail: nodesData.length - 1 } });
+    log(`Generated ${len} random nodes.`, 'ok');
+  }
+
+  function clearAll() {
+    nodesData = [];
+    setSteps([]);
+    renderStep({});
+    log('Cleared list.', 'ok');
+  }
+
+  /* ---- Event Setup ---- */
+  document.addEventListener('DOMContentLoaded', () => {
+    initList();
+
+    // List type toggles
+    ['Singly', 'Doubly', 'Circular'].forEach(t => {
+      document.getElementById(`type${t}`).addEventListener('click', (e) => {
+        listType = t.toLowerCase();
+        document.querySelectorAll('.type-toggle button').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        renderStep({ nodes: nodesData, pointers: { head: 0, tail: nodesData.length - 1 } });
+        log(`Switched to ${t.toUpperCase()} linked list mode.`);
+      });
+    });
+
+    // Buttons
+    document.getElementById('btnInsertHead').onclick = () => opInsertHead(parseInt(document.getElementById('insertVal').value) || 0);
+    document.getElementById('btnInsertTail').onclick = () => opInsertTail(parseInt(document.getElementById('insertVal').value) || 0);
+    document.getElementById('btnInsertIdx').onclick = () => opInsertIdx(parseInt(document.getElementById('insertVal').value) || 0, parseInt(document.getElementById('insertIdx').value) || 0);
+
+    document.getElementById('btnDeleteHead').onclick = () => opDeleteHead();
+    document.getElementById('btnDeleteTail').onclick = () => opDeleteTail();
+    document.getElementById('btnDeleteIdx').onclick = () => opDeleteIdx(parseInt(document.getElementById('deleteIdx').value) || 0);
+    document.getElementById('btnDeleteVal').onclick = () => opDeleteVal(parseInt(document.getElementById('deleteVal').value) || 0);
+
+    document.getElementById('btnSearch').onclick = () => opSearch(parseInt(document.getElementById('searchVal').value) || 0);
+    document.getElementById('btnUpdate').onclick = () => opUpdate(parseInt(document.getElementById('updateIdx').value) || 0, parseInt(document.getElementById('updateVal').value) || 0);
+
+    document.getElementById('btnReverse').onclick = () => opReverse();
+    document.getElementById('btnMiddle').onclick = () => opFindMiddle();
+    document.getElementById('btnRandom').onclick = () => genRandom();
+    document.getElementById('btnClear').onclick = () => clearAll();
+
+    // Player
+    document.getElementById('btnPlay').onclick = () => isPlaying ? pause() : play();
+    document.getElementById('btnNext').onclick = () => { pause(); if (currentStepIdx < animationSteps.length - 1) applyStep(currentStepIdx + 1); };
+    document.getElementById('btnPrev').onclick = () => { pause(); if (currentStepIdx > 0) applyStep(currentStepIdx - 1); };
+    document.getElementById('btnReset').onclick = () => { pause(); applyStep(0); };
+
+    const speedSlider = document.getElementById('speedSlider');
+    speedSlider.oninput = (e) => {
+      speed = parseFloat(e.target.value);
+      document.getElementById('speedVal').textContent = `${speed.toFixed(2)}x`;
+      if (isPlaying) { pause(); play(); }
+    };
+
+    window.onresize = () => {
+      if (animationSteps.length && currentStepIdx < animationSteps.length) {
+        drawArrows(animationSteps[currentStepIdx].nodes, animationSteps[currentStepIdx]);
+      } else {
+        drawArrows(nodesData, {});
+      }
+    };
+  });
+</script>
+</body>
+</html>

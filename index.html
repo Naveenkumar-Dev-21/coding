@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Binary Search Tree Visualizer</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --bg-grad-1: #0f172a;
+    --bg-grad-2: #131c33;
+    --panel: #172033;
+    --panel-2: #1e293b;
+    --border: #2b3a55;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #6366f1;
+    --node: #334155;
+    --node-border: #64748b;
+    --visit: #f59e0b;   /* amber - being visited */
+    --path: #a855f7;    /* purple - on path */
+    --found: #22c55e;   /* green - found / result */
+    --target: #ef4444;  /* red - delete / not found */
+    --edge: #47597a;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text);
+    background: radial-gradient(1200px 800px at 20% -10%, var(--bg-grad-2), var(--bg-grad-1) 55%, var(--bg));
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 0;
+  }
+
+  header {
+    padding: 14px 22px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(6px);
+  }
+  header h1 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: 0.3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  header .subtitle { color: var(--muted); font-size: 13px; }
+
+  .main {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* ---- Controls sidebar ---- */
+  .controls {
+    width: 300px;
+    flex-shrink: 0;
+    padding: 16px;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(23,32,51,0.7), rgba(15,23,42,0.4));
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .group {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .group h2 {
+    margin: 0 0 10px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .row:last-child { margin-bottom: 0; }
+
+  input[type="text"], input[type="number"] {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 9px 11px;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type="text"]:focus, input[type="number"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+  }
+
+  button {
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    padding: 9px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform .08s, background .15s, border-color .15s, opacity .15s;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: #26344d; border-color: #3b4d70; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  button.primary {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    border: none;
+    color: #06121f;
+  }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+  button.danger { border-color: #7f1d1d; }
+  button.danger:hover:not(:disabled) { background: #3b1d1d; border-color: #b91c1c; }
+
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  /* ---- Canvas / stage ---- */
+  .stage-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .stats {
+    display: flex;
+    gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .stat b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .legend { margin-left: auto; display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend .item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .legend .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+  .stage {
+    flex: 1;
+    overflow: auto;
+    position: relative;
+  }
+  .stage svg { display: block; }
+
+  .empty-msg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 15px;
+    pointer-events: none;
+    text-align: center;
+    padding: 20px;
+  }
+
+  /* ---- SVG node styling ---- */
+  .edge {
+    stroke: var(--edge);
+    stroke-width: 2.5;
+  }
+  .node-group { cursor: default; }
+  .node-circle {
+    fill: var(--node);
+    stroke: var(--node-border);
+    stroke-width: 2.5;
+    transition: fill .2s, stroke .2s, r .2s;
+  }
+  .node-text {
+    fill: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: central;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .node-group.pop .node-circle { animation: pop .35s ease-out; }
+  @keyframes pop {
+    0%   { transform: scale(0.1); opacity: 0; }
+    70%  { transform: scale(1.15); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .node-group.visiting .node-circle { fill: var(--visit); stroke: #fbbf24; }
+  .node-group.path     .node-circle { fill: var(--path);  stroke: #c084fc; }
+  .node-group.found    .node-circle { fill: var(--found); stroke: #4ade80; }
+  .node-group.target   .node-circle { fill: var(--target); stroke: #f87171; }
+  .node-group.visiting .node-circle,
+  .node-group.found    .node-circle,
+  .node-group.target   .node-circle { transform-box: fill-box; transform-origin: center; }
+  .node-group.pulse .node-circle { animation: pulse .5s ease; }
+  @keyframes pulse {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.25); }
+  }
+
+  /* ---- Output log ---- */
+  .output {
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+    max-height: 150px;
+    overflow-y: auto;
+    padding: 10px 16px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .output .line { color: var(--muted); }
+  .output .line b { color: var(--text); }
+  .output .line .seq {
+    color: var(--accent);
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-weight: 600;
+  }
+  .output .line.err b { color: var(--target); }
+  .output .line.ok b { color: var(--found); }
+
+  .hint { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+
+  @media (max-width: 720px) {
+    .main { flex-direction: column; }
+    .controls { width: 100%; border-right: none; border-bottom: 1px solid var(--border); max-height: 42vh; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Binary Search Tree Visualizer</h1>
+    <span class="subtitle">Insert your own values and watch the operations run</span>
+  </header>
+
+  <div class="main">
+    <aside class="controls">
+      <div class="group">
+        <h2>Insert</h2>
+        <div class="row">
+          <input type="text" id="insertInput" placeholder="e.g. 50, 30, 70, 20" autocomplete="off" />
+          <button class="primary" id="insertBtn">Add</button>
+        </div>
+        <div class="hint">Enter one value or many, separated by commas or spaces.</div>
+      </div>
+
+      <div class="group">
+        <h2>Search &amp; Delete</h2>
+        <div class="row">
+          <input type="number" id="searchInput" placeholder="value" autocomplete="off" />
+          <button id="searchBtn">Search</button>
+        </div>
+        <div class="row">
+          <input type="number" id="deleteInput" placeholder="value" autocomplete="off" />
+          <button class="danger" id="deleteBtn">Delete</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Traversals</h2>
+        <div class="btn-grid">
+          <button data-order="in">In-order</button>
+          <button data-order="pre">Pre-order</button>
+          <button data-order="post">Post-order</button>
+          <button data-order="level">Level-order</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Utilities</h2>
+        <div class="btn-grid">
+          <button id="minBtn">Find Min</button>
+          <button id="maxBtn">Find Max</button>
+          <button id="randomBtn">Random Tree</button>
+          <button class="danger" id="clearBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Animation Speed</h2>
+        <div class="slider-row">
+          <label>Slow</label>
+          <input type="range" id="speed" min="60" max="900" value="500" step="20" />
+          <label>Fast</label>
+        </div>
+      </div>
+    </aside>
+
+    <section class="stage-wrap">
+      <div class="stats">
+        <span class="stat">Nodes: <b id="statNodes">0</b></span>
+        <span class="stat">Height: <b id="statHeight">0</b></span>
+        <span class="stat">Min: <b id="statMin">–</b></span>
+        <span class="stat">Max: <b id="statMax">–</b></span>
+        <div class="legend">
+          <span class="item"><span class="dot" style="background:var(--visit)"></span>visiting</span>
+          <span class="item"><span class="dot" style="background:var(--path)"></span>path</span>
+          <span class="item"><span class="dot" style="background:var(--found)"></span>result</span>
+          <span class="item"><span class="dot" style="background:var(--target)"></span>target</span>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="empty-msg" id="emptyMsg">The tree is empty — insert some values to begin.</div>
+      </div>
+
+      <div class="output" id="output"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   Binary Search Tree
+   ============================================================ */
+class TreeNode {
+  constructor(value) {
+    this.value = value;
+    this.left = null;
+    this.right = null;
+    // layout coords (assigned during render)
+    this.x = 0;
+    this.y = 0;
+  }
+}
+
+class BST {
+  constructor() { this.root = null; }
+
+  insert(value) {
+    const newNode = new TreeNode(value);
+    if (!this.root) { this.root = newNode; return true; }
+    let cur = this.root;
+    while (true) {
+      if (value === cur.value) return false;      // no duplicates
+      if (value < cur.value) {
+        if (!cur.left) { cur.left = newNode; return true; }
+        cur = cur.left;
+      } else {
+        if (!cur.right) { cur.right = newNode; return true; }
+        cur = cur.right;
+      }
+    }
+  }
+
+  // Returns the list of nodes visited from root to the match (or dead end).
+  searchPath(value) {
+    const path = [];
+    let cur = this.root;
+    while (cur) {
+      path.push(cur);
+      if (value === cur.value) return { path, found: true };
+      cur = value < cur.value ? cur.left : cur.right;
+    }
+    return { path, found: false };
+  }
+
+  contains(value) { return this.searchPath(value).found; }
+
+  delete(value) {
+    if (!this.contains(value)) return false;
+    this.root = this._deleteNode(this.root, value);
+    return true;
+  }
+
+  _deleteNode(node, value) {
+    if (!node) return null;
+    if (value < node.value) {
+      node.left = this._deleteNode(node.left, value);
+    } else if (value > node.value) {
+      node.right = this._deleteNode(node.right, value);
+    } else {
+      // found it
+      if (!node.left) return node.right;          // 0 or 1 (right) child
+      if (!node.right) return node.left;          // 1 (left) child
+      // two children: replace with in-order successor (min of right subtree)
+      let succ = node.right;
+      while (succ.left) succ = succ.left;
+      node.value = succ.value;
+      node.right = this._deleteNode(node.right, succ.value);
+    }
+    return node;
+  }
+
+  min() {
+    if (!this.root) return null;
+    let cur = this.root;
+    while (cur.left) cur = cur.left;
+    return cur;
+  }
+  max() {
+    if (!this.root) return null;
+    let cur = this.root;
+    while (cur.right) cur = cur.right;
+    return cur;
+  }
+
+  height(node = this.root) {
+    if (!node) return 0;
+    return 1 + Math.max(this.height(node.left), this.height(node.right));
+  }
+
+  count(node = this.root) {
+    if (!node) return 0;
+    return 1 + this.count(node.left) + this.count(node.right);
+  }
+
+  traverse(order) {
+    const out = [];
+    const inO = n => { if (!n) return; inO(n.left); out.push(n); inO(n.right); };
+    const preO = n => { if (!n) return; out.push(n); preO(n.left); preO(n.right); };
+    const postO = n => { if (!n) return; postO(n.left); postO(n.right); out.push(n); };
+    if (order === "in") inO(this.root);
+    else if (order === "pre") preO(this.root);
+    else if (order === "post") postO(this.root);
+    else if (order === "level") {
+      const q = this.root ? [this.root] : [];
+      while (q.length) {
+        const n = q.shift();
+        out.push(n);
+        if (n.left) q.push(n.left);
+        if (n.right) q.push(n.right);
+      }
+    }
+    return out;
+  }
+}
+
+/* ============================================================
+   Rendering (SVG)
+   ============================================================ */
+const SVG_NS = "http://www.w3.org/2000/svg";
+const X_GAP = 60;    // horizontal spacing between in-order neighbours
+const Y_GAP = 88;    // vertical spacing between levels
+const PAD = 44;      // outer padding
+const R = 21;        // node radius
+
+const tree = new BST();
+const svg = document.getElementById("svg");
+const stage = document.getElementById("stage");
+const emptyMsg = document.getElementById("emptyMsg");
+// value -> node <g> element, for animation lookups
+let nodeEls = new Map();
+let prevValues = new Set();   // values present before the last render (to detect new nodes)
+
+function assignLayout() {
+  let index = 0;
+  const place = (node, depth) => {
+    if (!node) return;
+    place(node.left, depth + 1);
+    node.x = index * X_GAP + PAD;
+    node.y = depth * Y_GAP + PAD;
+    index++;
+    place(node.right, depth + 1);
+  };
+  place(tree.root, 0);
+  return { count: index, height: tree.height() };
+}
+
+function render(newValue = null) {
+  const { count, height } = assignLayout();
+  const width = Math.max(stage.clientWidth, count * X_GAP + PAD);
+  const heightPx = Math.max(stage.clientHeight, height * Y_GAP + PAD);
+
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", heightPx);
+  svg.setAttribute("viewBox", `0 0 ${width} ${heightPx}`);
+
+  // center small trees horizontally
+  const treeWidth = count * X_GAP;
+  const offsetX = count > 0 ? Math.max(0, (width - treeWidth) / 2) - PAD / 2 : 0;
+
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  nodeEls = new Map();
+
+  emptyMsg.style.display = tree.root ? "none" : "flex";
+
+  // edges first (behind nodes)
+  const edgeLayer = document.createElementNS(SVG_NS, "g");
+  const nodeLayer = document.createElementNS(SVG_NS, "g");
+  svg.appendChild(edgeLayer);
+  svg.appendChild(nodeLayer);
+
+  const drawEdges = node => {
+    if (!node) return;
+    for (const child of [node.left, node.right]) {
+      if (child) {
+        const line = document.createElementNS(SVG_NS, "line");
+        line.setAttribute("class", "edge");
+        line.setAttribute("x1", node.x + offsetX);
+        line.setAttribute("y1", node.y);
+        line.setAttribute("x2", child.x + offsetX);
+        line.setAttribute("y2", child.y);
+        edgeLayer.appendChild(line);
+        drawEdges(child);
+      }
+    }
+  };
+  drawEdges(tree.root);
+
+  const drawNodes = node => {
+    if (!node) return;
+    const g = document.createElementNS(SVG_NS, "g");
+    g.setAttribute("class", "node-group");
+    g.setAttribute("transform", `translate(${node.x + offsetX}, ${node.y})`);
+
+    const circle = document.createElementNS(SVG_NS, "circle");
+    circle.setAttribute("class", "node-circle");
+    circle.setAttribute("r", R);
+    g.appendChild(circle);
+
+    const text = document.createElementNS(SVG_NS, "text");
+    text.setAttribute("class", "node-text");
+    text.textContent = node.value;
+    g.appendChild(text);
+
+    // pop-in animation for freshly inserted node
+    if (newValue !== null && node.value === newValue && !prevValues.has(node.value)) {
+      g.classList.add("pop");
+    }
+
+    nodeLayer.appendChild(g);
+    nodeEls.set(node.value, g);
+    drawNodes(node.left);
+    drawNodes(node.right);
+  };
+  drawNodes(tree.root);
+
+  prevValues = new Set([...nodeEls.keys()]);
+  updateStats(count, height);
+}
+
+function updateStats(count, height) {
+  document.getElementById("statNodes").textContent = count;
+  document.getElementById("statHeight").textContent = height;
+  const mn = tree.min(), mx = tree.max();
+  document.getElementById("statMin").textContent = mn ? mn.value : "–";
+  document.getElementById("statMax").textContent = mx ? mx.value : "–";
+}
+
+/* ============================================================
+   Output log
+   ============================================================ */
+const output = document.getElementById("output");
+function log(html, cls = "") {
+  const div = document.createElement("div");
+  div.className = "line " + cls;
+  div.innerHTML = html;
+  output.prepend(div);
+  // keep the log tidy
+  while (output.children.length > 40) output.removeChild(output.lastChild);
+}
+
+/* ============================================================
+   Animation helpers
+   ============================================================ */
+let animating = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function delay() { return 960 - Number(document.getElementById("speed").value); }
+
+function clearHighlights() {
+  for (const g of nodeEls.values())
+    g.classList.remove("visiting", "path", "found", "target", "pulse");
+}
+
+function setControlsEnabled(on) {
+  document.querySelectorAll("button").forEach(b => b.disabled = !on);
+}
+
+// Wrap an animated operation so controls lock and highlights reset.
+async function runAnimation(fn) {
+  if (animating) return;
+  animating = true;
+  setControlsEnabled(false);
+  try { await fn(); }
+  finally {
+    animating = false;
+    setControlsEnabled(true);
+  }
+}
+
+/* ============================================================
+   Operations
+   ============================================================ */
+function parseValues(str) {
+  return str.split(/[\s,]+/)
+    .map(s => s.trim())
+    .filter(s => s.length)
+    .map(Number)
+    .filter(n => Number.isFinite(n));
+}
+
+function doInsert() {
+  const input = document.getElementById("insertInput");
+  const values = parseValues(input.value);
+  if (!values.length) { log("Enter a valid number to insert.", "err"); return; }
+  input.value = "";
+
+  runAnimation(async () => {
+    for (const v of values) await animateInsert(v);
+    input.focus();
+  });
+}
+
+// Animate a single insertion: walk the comparison path from the root,
+// then drop the new node into place.
+async function animateInsert(value) {
+  clearHighlights();
+
+  if (!tree.root) {
+    tree.insert(value);
+    render(value);
+    const g = nodeEls.get(value);
+    if (g) g.classList.add("found");
+    log(`Inserted <b>${value}</b> as the root.`, "ok");
+    await sleep(delay());
+    return;
+  }
+
+  const { path, found } = tree.searchPath(value);
+
+  if (found) {                                   // duplicate — flash & skip
+    const g = nodeEls.get(value);
+    g.classList.add("target", "pulse");
+    log(`Skipped duplicate <b>${value}</b>.`);
+    await sleep(delay());
+    g.classList.remove("target", "pulse");
+    return;
+  }
+
+  // walk down, comparing at each node
+  for (let i = 0; i < path.length; i++) {
+    const node = path[i];
+    const g = nodeEls.get(node.value);
+    g.classList.add("visiting");
+    const dir = value < node.value ? "go left" : "go right";
+    log(`Compare <b>${value}</b> with <b>${node.value}</b> → ${dir}.`);
+    await sleep(delay());
+    g.classList.remove("visiting");
+    g.classList.add("path");
+  }
+
+  // insert, re-render (new node pops in), keep the trail lit
+  tree.insert(value);
+  render(value);
+  for (const n of path) nodeEls.get(n.value)?.classList.add("path");
+  nodeEls.get(value)?.classList.add("found");
+  log(`Inserted <b>${value}</b>.`, "ok");
+  await sleep(delay());
+}
+
+function doSearch() {
+  const raw = document.getElementById("searchInput").value;
+  const value = Number(raw);
+  if (raw === "" || !Number.isFinite(value)) { log("Enter a valid number to search.", "err"); return; }
+  if (!tree.root) { log("The tree is empty.", "err"); return; }
+
+  runAnimation(async () => {
+    clearHighlights();
+    const { path, found } = tree.searchPath(value);
+    log(`Searching for <b>${value}</b> …`);
+    for (let i = 0; i < path.length; i++) {
+      const g = nodeEls.get(path[i].value);
+      g.classList.add("visiting");
+      await sleep(delay());
+      if (i < path.length - 1 || !found) g.classList.remove("visiting");
+      if (i < path.length - 1) g.classList.add("path");
+    }
+    const last = nodeEls.get(path[path.length - 1].value);
+    if (found) {
+      last.classList.remove("visiting");
+      last.classList.add("found", "pulse");
+      log(`Found <b>${value}</b> after ${path.length} comparison${path.length > 1 ? "s" : ""}.`, "ok");
+    } else {
+      last.classList.add("target", "pulse");
+      await sleep(delay());
+      last.classList.remove("target");
+      log(`<b>${value}</b> is not in the tree (${path.length} comparison${path.length > 1 ? "s" : ""}).`, "err");
+    }
+  });
+}
+
+function doDelete() {
+  const raw = document.getElementById("deleteInput").value;
+  const value = Number(raw);
+  if (raw === "" || !Number.isFinite(value)) { log("Enter a valid number to delete.", "err"); return; }
+  if (!tree.root) { log("The tree is empty.", "err"); return; }
+
+  runAnimation(async () => {
+    clearHighlights();
+    const { path, found } = tree.searchPath(value);
+    for (let i = 0; i < path.length; i++) {
+      const g = nodeEls.get(path[i].value);
+      g.classList.add(i === path.length - 1 && found ? "target" : "visiting");
+      await sleep(delay());
+      if (!(i === path.length - 1 && found)) { g.classList.remove("visiting"); g.classList.add("path"); }
+    }
+    if (!found) {
+      const last = nodeEls.get(path[path.length - 1].value);
+      last.classList.add("target", "pulse");
+      await sleep(delay());
+      log(`<b>${value}</b> is not in the tree — nothing to delete.`, "err");
+      return;
+    }
+    await sleep(delay());
+    tree.delete(value);
+    clearHighlights();
+    render();
+    log(`Deleted <b>${value}</b>.`, "ok");
+    document.getElementById("deleteInput").value = "";
+  });
+}
+
+function doTraversal(order) {
+  if (!tree.root) { log("The tree is empty.", "err"); return; }
+  const names = { in: "In-order", pre: "Pre-order", post: "Post-order", level: "Level-order" };
+
+  runAnimation(async () => {
+    clearHighlights();
+    const nodes = tree.traverse(order);
+    const seq = [];
+    log(`${names[order]} traversal …`);
+    // grab the log line we just created to update it live
+    const liveLine = output.firstChild;
+    for (const node of nodes) {
+      const g = nodeEls.get(node.value);
+      g.classList.add("visiting");
+      seq.push(node.value);
+      liveLine.innerHTML = `${names[order]}: <span class="seq">${seq.join(" → ")}</span>`;
+      await sleep(delay());
+      g.classList.remove("visiting");
+      g.classList.add("found");
+    }
+    liveLine.innerHTML = `${names[order]}: <span class="seq">${seq.join(" → ")}</span>`;
+    liveLine.classList.add("ok");
+  });
+}
+
+function doExtreme(kind) {
+  if (!tree.root) { log("The tree is empty.", "err"); return; }
+  runAnimation(async () => {
+    clearHighlights();
+    // Min = keep going left; Max = keep going right.
+    let cur = tree.root;
+    const path = [cur];
+    while (kind === "min" ? cur.left : cur.right) {
+      cur = kind === "min" ? cur.left : cur.right;
+      path.push(cur);
+    }
+    for (let i = 0; i < path.length; i++) {
+      const g = nodeEls.get(path[i].value);
+      g.classList.add("visiting");
+      await sleep(delay());
+      if (i < path.length - 1) { g.classList.remove("visiting"); g.classList.add("path"); }
+    }
+    const last = nodeEls.get(path[path.length - 1].value);
+    last.classList.remove("visiting");
+    last.classList.add("found", "pulse");
+    log(`${kind === "min" ? "Minimum" : "Maximum"} value is <b>${cur.value}</b>.`, "ok");
+  });
+}
+
+function doRandom() {
+  runAnimation(async () => {
+    tree.root = null;
+    prevValues = new Set();
+    clearHighlights();
+    render();
+
+    const size = 7 + Math.floor(Math.random() * 6);   // 7–12 nodes
+    const pool = new Set();
+    while (pool.size < size) pool.add(1 + Math.floor(Math.random() * 99));
+    const vals = [...pool];
+
+    log(`Building a random tree with <b>${vals.length}</b> nodes …`);
+    const step = Math.min(260, delay());
+    for (const v of vals) {
+      tree.insert(v);
+      render(v);
+      const g = nodeEls.get(v);
+      if (g) g.classList.add("found");
+      await sleep(step);
+      if (g) g.classList.remove("found");
+    }
+    clearHighlights();
+    log(`Generated a random tree with <b>${vals.length}</b> nodes.`, "ok");
+  });
+}
+
+function doClear() {
+  if (!tree.root) { log("The tree is already empty."); return; }
+  runAnimation(async () => {
+    clearHighlights();
+    svg.style.transition = "opacity .3s ease";
+    svg.style.opacity = "0";
+    await sleep(320);
+    tree.root = null;
+    prevValues = new Set();
+    render();
+    svg.style.opacity = "1";
+    log("Cleared the tree.");
+  });
+}
+
+/* ============================================================
+   Wire up events
+   ============================================================ */
+document.getElementById("insertBtn").addEventListener("click", doInsert);
+document.getElementById("searchBtn").addEventListener("click", doSearch);
+document.getElementById("deleteBtn").addEventListener("click", doDelete);
+document.getElementById("minBtn").addEventListener("click", () => doExtreme("min"));
+document.getElementById("maxBtn").addEventListener("click", () => doExtreme("max"));
+document.getElementById("randomBtn").addEventListener("click", doRandom);
+document.getElementById("clearBtn").addEventListener("click", doClear);
+document.querySelectorAll("[data-order]").forEach(btn =>
+  btn.addEventListener("click", () => doTraversal(btn.dataset.order)));
+
+// Enter-to-submit for each input
+document.getElementById("insertInput").addEventListener("keydown", e => { if (e.key === "Enter") doInsert(); });
+document.getElementById("searchInput").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+document.getElementById("deleteInput").addEventListener("keydown", e => { if (e.key === "Enter") doDelete(); });
+
+window.addEventListener("resize", () => render());
+
+render();
+log("Ready — insert values to build your tree.");
+</script>
+</body>
+</html>
