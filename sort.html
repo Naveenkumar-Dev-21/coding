@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sorting Visualizer — Merge Sort &amp; Quick Sort</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --bg-grad-1: #0f172a;
+    --bg-grad-2: #131c33;
+    --panel: #172033;
+    --panel-2: #1e293b;
+    --border: #2b3a55;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #6366f1;
+    --node: #1e293b;
+    --node-border: #47597a;
+    --visit: #f59e0b;   /* amber  - being compared */
+    --path: #a855f7;    /* purple - swapping */
+    --found: #22c55e;   /* green  - final sorted position */
+    --target: #ef4444;  /* red    - pivot */
+    --left: #6366f1;    /* indigo - left half */
+    --right: #14b8a6;   /* teal   - right half */
+    --write: #38bdf8;   /* cyan   - value written back */
+    --edge: #47597a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text);
+    background: radial-gradient(1200px 800px at 20% -10%, var(--bg-grad-2), var(--bg-grad-1) 55%, var(--bg));
+    overflow: hidden;
+  }
+
+  .app { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
+
+  /* ---- Header ---- */
+  header {
+    padding: 12px 22px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(6px);
+    z-index: 10;
+  }
+  .header-left { display: flex; align-items: baseline; gap: 12px; }
+  header h1 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: 0.3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  header .subtitle { color: var(--muted); font-size: 13px; }
+
+  .nav-tabs {
+    display: flex;
+    gap: 8px;
+    background: var(--panel);
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .nav-btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .nav-btn:hover { color: var(--text); background: var(--panel-2); }
+  .nav-btn.active {
+    color: #06121f;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    box-shadow: 0 2px 8px rgba(56, 189, 248, 0.25);
+  }
+
+  .main { display: flex; flex: 1; min-height: 0; }
+
+  /* ---- Controls Sidebar ---- */
+  .controls {
+    width: 300px;
+    flex-shrink: 0;
+    padding: 16px;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(23,32,51,0.7), rgba(15,23,42,0.4));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .group {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .group h2 {
+    margin: 0 0 10px;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+  .row:last-child { margin-bottom: 0; }
+
+  input[type="text"], input[type="number"], select {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    outline: none;
+    font-family: inherit;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+  }
+  input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform .08s, background .15s, border-color .15s, opacity .15s;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: #26344d; border-color: #3b4d70; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  button.primary {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    border: none;
+    color: #06121f;
+  }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+
+  button.purple { background: linear-gradient(90deg, #9333ea, #a855f7); border: none; color: #fff; }
+  button.purple:hover:not(:disabled) { filter: brightness(1.1); }
+
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .type-toggle {
+    display: flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .type-toggle button {
+    flex: 1;
+    padding: 7px 4px;
+    font-size: 12px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 5px;
+  }
+  .type-toggle button.active { background: var(--accent); color: #06121f; }
+
+  .hint { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+  .hint b { color: var(--text); }
+
+  .complexity { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+  .complexity div { display: flex; justify-content: space-between; gap: 8px; }
+  .complexity b { color: var(--text); font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+
+  /* ---- Stage ---- */
+  .stage-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+  .stats {
+    display: flex;
+    gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.4);
+  }
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .stat b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .legend { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; }
+  .legend .item { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+  .legend .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+  .stage { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+
+  /* Variable readout chips */
+  .vars {
+    display: flex;
+    gap: 8px;
+    padding: 12px 24px 0;
+    flex-wrap: wrap;
+    min-height: 40px;
+    align-items: center;
+  }
+  .var-chip {
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .var-chip b { color: var(--accent); }
+  .var-chip.pivot b { color: var(--target); }
+  .var-chip.range-chip b { color: var(--path); }
+
+  /* Bars */
+  .array-area {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 8px;
+    flex: 1;
+    min-height: 240px;
+    padding: 8px 24px 4px;
+  }
+  .bar-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1 1 0;
+    max-width: 68px;
+    min-width: 28px;
+    height: 100%;
+  }
+  .col-badges {
+    height: 48px;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .badge {
+    padding: 1px 7px;
+    border-radius: 9px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    animation: bounce 0.4s ease;
+    white-space: nowrap;
+  }
+  .badge-lo    { background: var(--accent);  color: #06121f; }
+  .badge-hi    { background: var(--accent-2); color: #fff; }
+  .badge-mid   { background: #ec4899; color: #fff; }
+  .badge-i     { background: #ec4899; color: #fff; }
+  .badge-j     { background: var(--visit); color: #000; }
+  .badge-k     { background: var(--write); color: #06121f; }
+  .badge-pivot { background: var(--target); color: #fff; }
+
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
+  .bar-wrap { flex: 1; width: 100%; display: flex; align-items: flex-end; min-height: 0; }
+  .bar {
+    width: 100%;
+    position: relative;
+    border-radius: 7px 7px 3px 3px;
+    background: var(--node);
+    border: 1px solid var(--node-border);
+    border-bottom: none;
+    transition: height .28s cubic-bezier(0.34, 1.3, 0.64, 1), background .2s, border-color .2s, box-shadow .2s;
+  }
+  .bar-value {
+    position: absolute;
+    top: -19px;
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bar.in-range   { background: #24334d; border-color: #55688c; }
+  .bar.left       { background: rgba(99, 102, 241, 0.45); border-color: var(--left); }
+  .bar.right      { background: rgba(20, 184, 166, 0.40); border-color: var(--right); }
+  .bar.compare    { background: rgba(245, 158, 11, 0.55); border-color: var(--visit); box-shadow: 0 0 18px rgba(245,158,11,.45); }
+  .bar.swap       { background: rgba(168, 85, 247, 0.60); border-color: var(--path); box-shadow: 0 0 18px rgba(168,85,247,.5); }
+  .bar.pivot      { background: rgba(239, 68, 68, 0.55); border-color: var(--target); box-shadow: 0 0 18px rgba(239,68,68,.45); }
+  .bar.write      { background: rgba(56, 189, 248, 0.55); border-color: var(--write); box-shadow: 0 0 18px rgba(56,189,248,.45); }
+  .bar.iptr       { background: rgba(236, 72, 153, 0.45); border-color: #ec4899; }
+  .bar.merged     { background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.55); }
+  .bar.slot       { background: #24334d; border-color: var(--visit); border-style: dashed; }
+  .bar.sorted     { background: rgba(34, 197, 94, 0.50); border-color: var(--found); }
+
+  .col-index {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #64748b;
+    padding-top: 5px;
+    flex-shrink: 0;
+  }
+  .col-index.active { color: var(--accent); }
+
+  /* Auxiliary (merge buffers) panel */
+  .aux-area {
+    min-height: 104px;
+    border-top: 1px dashed var(--border);
+    padding: 10px 24px;
+    display: flex;
+    gap: 26px;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .aux-empty { color: #4b5c78; font-size: 12px; font-style: italic; }
+  .aux-block { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .aux-title {
+    font-size: 10.5px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .aux-title.l { color: var(--left); }
+  .aux-title.r { color: var(--right); }
+  .aux-cells { display: flex; gap: 5px; }
+  .aux-cell {
+    min-width: 40px;
+    padding: 7px 8px;
+    text-align: center;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    transition: all .2s ease;
+  }
+  .aux-cell.l { border-color: rgba(99,102,241,.6); }
+  .aux-cell.r { border-color: rgba(20,184,166,.6); }
+  .aux-cell.used { opacity: 0.3; text-decoration: line-through; }
+  .aux-cell.active { border-color: var(--visit); background: rgba(245,158,11,.22); box-shadow: 0 0 14px rgba(245,158,11,.35); }
+  .aux-cell.taken { border-color: var(--write); background: rgba(56,189,248,.25); }
+  .aux-ptr { font-size: 10px; color: var(--muted); font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+
+  /* Call stack */
+  .stack-bar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 8px 16px;
+    border-top: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.45);
+    overflow-x: auto;
+    min-height: 42px;
+  }
+  .stack-label {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-right: 4px;
+  }
+  .frame {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .frame.top { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,0.14); }
+  .frame-empty { font-size: 11.5px; color: #4b5c78; font-style: italic; }
+
+  /* ---- Player bar ---- */
+  .player-bar {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .playback-buttons { display: flex; align-items: center; gap: 6px; }
+  .ctrl-btn {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+  }
+  .progress-wrap { flex: 1; max-width: 380px; display: flex; align-items: center; gap: 10px; }
+  .step-text {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    min-width: 88px;
+  }
+  .progress-bg {
+    flex: 1; height: 6px;
+    background: var(--bg);
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    width: 0%;
+    transition: width 0.2s ease;
+  }
+  .slider-row { display: flex; align-items: center; gap: 8px; }
+  .slider-row label { font-size: 12px; color: var(--muted); }
+  .slider-row input[type="range"] { width: 110px; }
+
+  /* ---- Code sidebar ---- */
+  .code-sidebar {
+    width: 350px;
+    flex-shrink: 0;
+    border-left: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(23,32,51,0.8), rgba(15,23,42,0.6));
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .code-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-weight: 700;
+    background: var(--panel);
+  }
+  .code-view {
+    flex: 1;
+    padding: 10px;
+    overflow: auto;
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 11px;
+    line-height: 1.55;
+    background: #090e1a;
+  }
+  .code-block { margin-bottom: 12px; }
+  .code-block.dim { opacity: 0.45; }
+  .code-title {
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #475569;
+    margin: 0 0 4px 6px;
+    font-weight: 700;
+  }
+  .code-line {
+    padding: 2px 8px;
+    border-radius: 4px;
+    color: #64748b;
+    white-space: pre;
+    border-left: 3px solid transparent;
+    width: max-content;
+    min-width: 100%;
+  }
+  .code-line.active {
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--accent);
+    font-weight: 600;
+    border-left-color: var(--accent);
+  }
+  .output {
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+    height: 170px;
+    overflow-y: auto;
+    padding: 10px 14px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .output .line { color: var(--muted); margin-bottom: 3px; }
+  .output .line b { color: var(--text); }
+  .output .line.ok b, .output .line.ok { color: var(--found); }
+  .output .line.err b, .output .line.err { color: var(--target); }
+  .output .line.now { color: var(--text); background: rgba(56,189,248,.10); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header Navigation -->
+  <header>
+    <div class="header-left">
+      <h1>Sorting Visualizer</h1>
+      <span class="subtitle">Merge Sort &amp; Quick Sort — step-by-step recursion, partitions &amp; merges</span>
+    </div>
+    <div class="nav-tabs">
+      <a href="tree.html" class="nav-btn">🌳 Binary Search Tree</a>
+      <a href="ll.html" class="nav-btn">🔗 Linked List</a>
+      <a href="sort.html" class="nav-btn active">📊 Sorting</a>
+    </div>
+  </header>
+
+  <div class="main">
+    <!-- Controls -->
+    <aside class="controls">
+      <div class="group">
+        <h2>Algorithm</h2>
+        <div class="type-toggle">
+          <button id="algoMerge" class="active">Merge Sort</button>
+          <button id="algoQuick">Quick Sort</button>
+        </div>
+        <div class="row" id="pivotRow" style="margin-top: 10px; display:none">
+          <label style="font-size:12px; color:var(--muted); flex-shrink:0">Pivot:</label>
+          <select id="pivotMode">
+            <option value="last">Last element</option>
+            <option value="first">First element</option>
+            <option value="middle">Middle element</option>
+            <option value="random">Random element</option>
+            <option value="median">Median-of-three</option>
+          </select>
+        </div>
+        <div class="hint" id="algoHint">
+          <b>Merge sort</b> splits the range in half, sorts each half recursively, then merges the two sorted halves with an auxiliary buffer.
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Array</h2>
+        <div class="row">
+          <input type="text" id="arrayInput" placeholder="e.g. 38, 27, 43, 3, 9, 82, 10" value="38, 27, 43, 3, 9, 82, 10" />
+        </div>
+        <div class="row">
+          <button class="primary" id="btnApply" style="flex:1">Apply Array</button>
+        </div>
+        <div class="row">
+          <label style="font-size:12px; color:var(--muted); flex-shrink:0">Size</label>
+          <input type="range" id="sizeSlider" min="2" max="20" step="1" value="9" />
+          <span id="sizeVal" style="font-size:12px; color:var(--muted); min-width:18px">9</span>
+        </div>
+        <div class="btn-grid">
+          <button id="btnRandom">🎲 Random</button>
+          <button id="btnReversed">↧ Reversed</button>
+        </div>
+        <div class="btn-grid" style="margin-top:8px">
+          <button id="btnNearly">≈ Nearly Sorted</button>
+          <button id="btnFewUnique">◫ Few Unique</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Run</h2>
+        <div class="row">
+          <button class="purple" id="btnSort" style="flex:1">▶ Sort &amp; Animate</button>
+        </div>
+        <div class="btn-grid">
+          <button id="btnBuildOnly">⏸ Build Steps</button>
+          <button id="btnRestore">↺ Restore</button>
+        </div>
+        <div class="hint">
+          Use <b>◀ ▶</b> in the player to walk the algorithm one operation at a time, or press
+          <b>Space</b> to play/pause and <b>← →</b> to step.
+        </div>
+      </div>
+
+      <div class="group">
+        <h2>Complexity</h2>
+        <div class="complexity" id="complexityBox"></div>
+      </div>
+    </aside>
+
+    <!-- Stage -->
+    <div class="stage-wrap">
+      <div class="stats">
+        <div class="stat">Algorithm: <b id="statAlgo">Merge Sort</b></div>
+        <div class="stat">n: <b id="statN">0</b></div>
+        <div class="stat">Comparisons: <b id="statCmp">0</b></div>
+        <div class="stat">Swaps: <b id="statSwap">0</b></div>
+        <div class="stat">Writes: <b id="statWrite">0</b></div>
+        <div class="stat">Depth: <b id="statDepth">0</b></div>
+
+        <div class="legend">
+          <div class="item"><span class="dot" style="background: var(--visit)"></span> Compare</div>
+          <div class="item"><span class="dot" style="background: var(--path)"></span> Swap</div>
+          <div class="item"><span class="dot" style="background: var(--target)"></span> Pivot</div>
+          <div class="item"><span class="dot" style="background: var(--write)"></span> Write</div>
+          <div class="item"><span class="dot" style="background: var(--left)"></span> Left half</div>
+          <div class="item"><span class="dot" style="background: var(--right)"></span> Right half</div>
+          <div class="item"><span class="dot" style="background: var(--found)"></span> Sorted</div>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="vars" id="varsRow"></div>
+        <div class="array-area" id="arrayArea"></div>
+        <div class="aux-area" id="auxArea"></div>
+      </div>
+
+      <div class="stack-bar" id="stackBar">
+        <span class="stack-label">Call stack</span>
+        <span class="frame-empty">empty</span>
+      </div>
+
+      <div class="player-bar">
+        <div class="playback-buttons">
+          <button class="ctrl-btn" id="btnReset" title="Reset to first step">⏮</button>
+          <button class="ctrl-btn" id="btnPrev" title="Previous step">◀</button>
+          <button class="ctrl-btn primary" id="btnPlay" title="Play / Pause">▶</button>
+          <button class="ctrl-btn" id="btnNext" title="Next step">▶</button>
+          <button class="ctrl-btn" id="btnEnd" title="Jump to end">⏭</button>
+        </div>
+
+        <div class="progress-wrap">
+          <span class="step-text" id="stepText">Step 0/0</span>
+          <div class="progress-bg"><div class="progress-fill" id="progressFill"></div></div>
+        </div>
+
+        <div class="slider-row">
+          <label>Speed:</label>
+          <input type="range" id="speedSlider" min="0.25" max="4" step="0.25" value="1" />
+          <span id="speedVal" style="font-size:12px; color:var(--muted); min-width:34px">1.0x</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pseudocode & log -->
+    <aside class="code-sidebar">
+      <div class="code-header">Algorithm Pseudocode</div>
+      <div class="code-view" id="codeView"></div>
+      <div class="code-header">Execution Log</div>
+      <div class="output" id="outputLog"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   State
+   ============================================================ */
+const state = {
+  algo: 'merge',        // 'merge' | 'quick'
+  pivotMode: 'last',
+  base: [],             // the array as entered (restored by "Restore")
+  steps: [],
+  idx: 0,
+  playing: false,
+  timer: null,
+  speed: 1
+};
+
+/* ============================================================
+   Pseudocode
+   ============================================================ */
+const PSEUDO = {
+  mergeSort: {
+    title: 'mergeSort — divide',
+    lines: [
+      'mergeSort(arr, lo, hi):',
+      '  if lo >= hi: return      // 0 or 1 element',
+      '  mid = (lo + hi) / 2',
+      '  mergeSort(arr, lo, mid)   // sort left half',
+      '  mergeSort(arr, mid+1, hi) // sort right half',
+      '  merge(arr, lo, mid, hi)   // combine halves'
+    ]
+  },
+  merge: {
+    title: 'merge — conquer',
+    lines: [
+      'merge(arr, lo, mid, hi):',
+      '  L = arr[lo..mid],  R = arr[mid+1..hi]',
+      '  i = 0, j = 0, k = lo',
+      '  while i < |L| and j < |R|:',
+      '    if L[i] <= R[j]: arr[k++] = L[i++]',
+      '    else:            arr[k++] = R[j++]',
+      '  while i < |L|: arr[k++] = L[i++]  // drain L',
+      '  while j < |R|: arr[k++] = R[j++]  // drain R'
+    ]
+  },
+  quickSort: {
+    title: 'quickSort — divide',
+    lines: [
+      'quickSort(arr, lo, hi):',
+      '  if lo >= hi: return      // 0 or 1 element',
+      '  p = partition(arr, lo, hi)',
+      '  quickSort(arr, lo, p-1)   // left of pivot',
+      '  quickSort(arr, p+1, hi)   // right of pivot'
+    ]
+  },
+  partition: {
+    title: 'partition — Lomuto scheme',
+    lines: [
+      'partition(arr, lo, hi):',
+      '  pivot = arr[hi]',
+      '  i = lo - 1        // end of "<= pivot" zone',
+      '  for j = lo to hi - 1:',
+      '    if arr[j] <= pivot:',
+      '      i = i + 1',
+      '      swap arr[i], arr[j]',
+      '  swap arr[i+1], arr[hi]  // pivot into place',
+      '  return i + 1'
+    ]
+  }
+};
+
+const SECTIONS = {
+  merge: ['mergeSort', 'merge'],
+  quick: ['quickSort', 'partition']
+};
+
+const COMPLEXITY = {
+  merge: [
+    ['Best',    'O(n log n)'],
+    ['Average', 'O(n log n)'],
+    ['Worst',   'O(n log n)'],
+    ['Space',   'O(n) auxiliary'],
+    ['Stable',  'Yes'],
+    ['In-place','No']
+  ],
+  quick: [
+    ['Best',    'O(n log n)'],
+    ['Average', 'O(n log n)'],
+    ['Worst',   'O(n²)  (bad pivots)'],
+    ['Space',   'O(log n) stack'],
+    ['Stable',  'No'],
+    ['In-place','Yes']
+  ]
+};
+
+const HINTS = {
+  merge: '<b>Merge sort</b> splits the range in half, sorts each half recursively, then merges the two sorted halves with an auxiliary buffer.',
+  quick: '<b>Quick sort</b> picks a pivot, partitions the range so smaller values sit left of it, then recurses on both sides. The pivot lands on its final index every partition.'
+};
+
+/* ============================================================
+   Step builders
+   Each step is a full, immutable snapshot so scrubbing backwards
+   and forwards is always exact.
+   ============================================================ */
+function makeRecorder(arr) {
+  const a = arr.slice();
+  const steps = [];
+  const stack = [];
+  const sorted = new Set();
+  const counters = { comparisons: 0, swaps: 0, writes: 0, maxDepth: 0 };
+
+  function push(o) {
+    steps.push({
+      arr: a.slice(),
+      marks: o.marks || {},
+      ptrs: o.ptrs || {},
+      vars: o.vars || [],
+      range: o.range || null,
+      aux: o.aux || null,
+      stack: stack.slice(),
+      section: o.section || null,
+      line: typeof o.line === 'number' ? o.line : -1,
+      log: o.log || '',
+      logType: o.logType || 'info',
+      sorted: Array.from(sorted),
+      stats: {
+        comparisons: counters.comparisons,
+        swaps: counters.swaps,
+        writes: counters.writes,
+        depth: stack.length,
+        maxDepth: counters.maxDepth
+      }
+    });
+  }
+
+  return { a, steps, stack, sorted, counters, push };
+}
+
+/* ---------------- Merge sort ---------------- */
+function buildMergeSteps(input) {
+  const R = makeRecorder(input);
+  const { a, steps, stack, sorted, counters, push } = R;
+  const n = a.length;
+
+  function halves(lo, mid, hi) {
+    const m = {};
+    for (let x = lo; x <= mid; x++) m[x] = 'left';
+    for (let x = mid + 1; x <= hi; x++) m[x] = 'right';
+    return m;
+  }
+
+  function mergeSort(lo, hi) {
+    stack.push(`mergeSort(${lo}, ${hi})`);
+    counters.maxDepth = Math.max(counters.maxDepth, stack.length);
+
+    push({
+      range: [lo, hi], ptrs: { lo, hi },
+      vars: [['lo', lo], ['hi', hi], ['size', hi - lo + 1]],
+      section: 'mergeSort', line: 0,
+      log: `Call <b>mergeSort(${lo}, ${hi})</b> — subarray of ${hi - lo + 1} element(s), depth ${stack.length - 1}`
+    });
+
+    if (lo >= hi) {
+      push({
+        range: [lo, hi],
+        marks: lo === hi ? { [lo]: 'sorted' } : {},
+        ptrs: lo === hi ? { lo, hi } : {},
+        vars: [['lo', lo], ['hi', hi]],
+        section: 'mergeSort', line: 1,
+        log: lo === hi
+          ? `Base case: a single element <b>${a[lo]}</b> at [${lo}] is already sorted — return`
+          : `Base case: empty range [${lo}..${hi}] — return`
+      });
+      stack.pop();
+      return;
+    }
+
+    const mid = Math.floor((lo + hi) / 2);
+    push({
+      range: [lo, hi], ptrs: { lo, mid, hi },
+      marks: halves(lo, mid, hi),
+      vars: [['lo', lo], ['mid', mid], ['hi', hi]],
+      section: 'mergeSort', line: 2,
+      log: `Split [${lo}..${hi}] at <b>mid = ${mid}</b> → left [${lo}..${mid}], right [${mid + 1}..${hi}]`
+    });
+
+    push({
+      range: [lo, mid], ptrs: { lo, hi: mid },
+      marks: halves(lo, mid, hi),
+      vars: [['lo', lo], ['mid', mid], ['hi', hi]],
+      section: 'mergeSort', line: 3,
+      log: `Recurse into the <b>left half</b> [${lo}..${mid}]`
+    });
+    mergeSort(lo, mid);
+
+    push({
+      range: [mid + 1, hi], ptrs: { lo: mid + 1, hi },
+      marks: halves(lo, mid, hi),
+      vars: [['lo', lo], ['mid', mid], ['hi', hi]],
+      section: 'mergeSort', line: 4,
+      log: `Left half [${lo}..${mid}] is sorted. Recurse into the <b>right half</b> [${mid + 1}..${hi}]`
+    });
+    mergeSort(mid + 1, hi);
+
+    push({
+      range: [lo, hi], ptrs: { lo, mid, hi },
+      marks: halves(lo, mid, hi),
+      vars: [['lo', lo], ['mid', mid], ['hi', hi]],
+      section: 'mergeSort', line: 5,
+      log: `Both halves sorted → <b>merge(${lo}, ${mid}, ${hi})</b>`
+    });
+    merge(lo, mid, hi);
+
+    stack.pop();
+  }
+
+  function merge(lo, mid, hi) {
+    stack.push(`merge(${lo}, ${mid}, ${hi})`);
+    counters.maxDepth = Math.max(counters.maxDepth, stack.length);
+
+    const L = a.slice(lo, mid + 1);
+    const Rt = a.slice(mid + 1, hi + 1);
+    let i = 0, j = 0, k = lo;
+
+    const auxOf = (extra = {}) => Object.assign({ L, R: Rt, i, j, lo, mid, hi }, extra);
+
+    // Cells before k already hold merged output; cells after k still hold the
+    // original halves. Only the slot at k is about to change.
+    const mergeMarks = (kPos, slotCls) => {
+      const m = {};
+      for (let x = lo; x <= hi; x++) {
+        if (x < kPos) m[x] = 'merged';
+        else if (x === kPos && slotCls) m[x] = slotCls;
+        else m[x] = x <= mid ? 'left' : 'right';
+      }
+      return m;
+    };
+
+    push({
+      range: [lo, hi], ptrs: { lo, mid, hi },
+      marks: mergeMarks(lo, null),
+      aux: auxOf(),
+      vars: [['L', `[${L.join(', ')}]`], ['R', `[${Rt.join(', ')}]`]],
+      section: 'merge', line: 1,
+      log: `Copy halves into buffers: L = [${L.join(', ')}], R = [${Rt.join(', ')}]`
+    });
+
+    push({
+      range: [lo, hi], ptrs: { k },
+      marks: mergeMarks(k, null),
+      aux: auxOf(),
+      vars: [['i', i], ['j', j], ['k', k]],
+      section: 'merge', line: 2,
+      log: `Initialise i = 0 (into L), j = 0 (into R), k = ${k} (write position in arr)`
+    });
+
+    while (i < L.length && j < Rt.length) {
+      counters.comparisons++;
+      const takeLeft = L[i] <= Rt[j];
+      push({
+        range: [lo, hi], ptrs: { k },
+        marks: mergeMarks(k, 'slot'),
+        aux: auxOf({ cmp: true }),
+        vars: [['i', i], ['j', j], ['k', k], ['L[i]', L[i]], ['R[j]', Rt[j]]],
+        section: 'merge', line: 3,
+        log: `Compare <b>L[${i}] = ${L[i]}</b> vs <b>R[${j}] = ${Rt[j]}</b> → take ${takeLeft ? 'L' : 'R'} (${takeLeft ? '<=' : '>'})`
+      });
+
+      if (takeLeft) {
+        a[k] = L[i]; counters.writes++; i++;
+      } else {
+        a[k] = Rt[j]; counters.writes++; j++;
+      }
+      push({
+        range: [lo, hi], ptrs: { k },
+        marks: mergeMarks(k, 'write'),
+        aux: auxOf({ justTook: takeLeft ? 'L' : 'R' }),
+        vars: [['i', i], ['j', j], ['k', k + 1]],
+        section: 'merge', line: takeLeft ? 4 : 5,
+        log: `Write <b>${a[k]}</b> into arr[${k}] &nbsp;(${takeLeft ? `i → ${i}` : `j → ${j}`}, k → ${k + 1})`
+      });
+      k++;
+    }
+
+    while (i < L.length) {
+      a[k] = L[i]; counters.writes++; i++;
+      push({
+        range: [lo, hi], ptrs: { k },
+        marks: mergeMarks(k, 'write'),
+        aux: auxOf({ justTook: 'L' }),
+        vars: [['i', i], ['j', j], ['k', k + 1]],
+        section: 'merge', line: 6,
+        log: `R exhausted → drain L: arr[${k}] = <b>${a[k]}</b>`
+      });
+      k++;
+    }
+    while (j < Rt.length) {
+      a[k] = Rt[j]; counters.writes++; j++;
+      push({
+        range: [lo, hi], ptrs: { k },
+        marks: mergeMarks(k, 'write'),
+        aux: auxOf({ justTook: 'R' }),
+        vars: [['i', i], ['j', j], ['k', k + 1]],
+        section: 'merge', line: 7,
+        log: `L exhausted → drain R: arr[${k}] = <b>${a[k]}</b>`
+      });
+      k++;
+    }
+
+    // The whole array is only final once the top-level range is merged.
+    if (lo === 0 && hi === n - 1) for (let x = lo; x <= hi; x++) sorted.add(x);
+
+    const doneMarks = {};
+    for (let x = lo; x <= hi; x++) doneMarks[x] = 'write';
+    push({
+      range: [lo, hi],
+      marks: doneMarks,
+      vars: [['lo', lo], ['hi', hi]],
+      section: 'merge', line: 0,
+      log: `Merged [${lo}..${hi}] → <b>${a.slice(lo, hi + 1).join(', ')}</b>`,
+      logType: 'ok'
+    });
+
+    stack.pop();
+  }
+
+  push({
+    range: [0, n - 1],
+    vars: [['n', n]],
+    section: 'mergeSort', line: 0,
+    log: `Start merge sort on [${a.join(', ')}]`
+  });
+
+  mergeSort(0, n - 1);
+
+  for (let x = 0; x < n; x++) sorted.add(x);
+  push({
+    marks: {},
+    vars: [['result', `[${a.join(', ')}]`]],
+    log: `Sorted in ${counters.comparisons} comparisons and ${counters.writes} writes (max depth ${counters.maxDepth}).`,
+    logType: 'ok'
+  });
+
+  return steps;
+}
+
+/* ---------------- Quick sort (Lomuto) ---------------- */
+function buildQuickSteps(input, pivotMode) {
+  const R = makeRecorder(input);
+  const { a, steps, stack, sorted, counters, push } = R;
+  const n = a.length;
+
+  function swap(x, y) {
+    const t = a[x]; a[x] = a[y]; a[y] = t;
+    counters.swaps++;
+    counters.writes += 2;
+  }
+
+  function choosePivotIndex(lo, hi) {
+    switch (pivotMode) {
+      case 'first':  return lo;
+      case 'middle': return Math.floor((lo + hi) / 2);
+      case 'random': return lo + Math.floor(Math.random() * (hi - lo + 1));
+      case 'median': {
+        const mid = Math.floor((lo + hi) / 2);
+        const trio = [[a[lo], lo], [a[mid], mid], [a[hi], hi]].sort((p, q) => p[0] - q[0]);
+        return trio[1][1];  // index of the median value
+      }
+      default: return hi;
+    }
+  }
+
+  function quickSort(lo, hi) {
+    stack.push(`quickSort(${lo}, ${hi})`);
+    counters.maxDepth = Math.max(counters.maxDepth, stack.length);
+
+    push({
+      range: [lo, hi], ptrs: lo <= hi ? { lo, hi } : {},
+      vars: [['lo', lo], ['hi', hi], ['size', Math.max(0, hi - lo + 1)]],
+      section: 'quickSort', line: 0,
+      log: `Call <b>quickSort(${lo}, ${hi})</b> — ${Math.max(0, hi - lo + 1)} element(s), depth ${stack.length - 1}`
+    });
+
+    if (lo >= hi) {
+      if (lo === hi) sorted.add(lo);
+      push({
+        range: lo <= hi ? [lo, hi] : null,
+        marks: lo === hi ? { [lo]: 'sorted' } : {},
+        vars: [['lo', lo], ['hi', hi]],
+        section: 'quickSort', line: 1,
+        log: lo === hi
+          ? `Base case: <b>${a[lo]}</b> at [${lo}] is already in place — return`
+          : `Base case: empty range — return`
+      });
+      stack.pop();
+      return;
+    }
+
+    const p = partition(lo, hi);
+
+    push({
+      range: [lo, p - 1], ptrs: p - 1 >= lo ? { lo, hi: p - 1 } : {},
+      marks: { [p]: 'sorted' },
+      vars: [['p', p], ['lo', lo], ['hi', p - 1]],
+      section: 'quickSort', line: 3,
+      log: `Recurse on the left side [${lo}..${p - 1}] (values <= pivot)`
+    });
+    quickSort(lo, p - 1);
+
+    push({
+      range: [p + 1, hi], ptrs: p + 1 <= hi ? { lo: p + 1, hi } : {},
+      marks: { [p]: 'sorted' },
+      vars: [['p', p], ['lo', p + 1], ['hi', hi]],
+      section: 'quickSort', line: 4,
+      log: `Recurse on the right side [${p + 1}..${hi}] (values > pivot)`
+    });
+    quickSort(p + 1, hi);
+
+    stack.pop();
+  }
+
+  function partition(lo, hi) {
+    stack.push(`partition(${lo}, ${hi})`);
+    counters.maxDepth = Math.max(counters.maxDepth, stack.length);
+
+    // Any pivot rule other than "last" is realised by swapping the chosen
+    // element to position hi first — the Lomuto loop below is unchanged.
+    if (pivotMode !== 'last') {
+      const pi = choosePivotIndex(lo, hi);
+      push({
+        range: [lo, hi], ptrs: { lo, hi },
+        marks: { [pi]: 'pivot' },
+        vars: [['rule', pivotMode], ['chosen', `arr[${pi}] = ${a[pi]}`]],
+        section: 'partition', line: 0,
+        log: `Pivot rule <b>${pivotMode}</b> → chose arr[${pi}] = <b>${a[pi]}</b>`
+      });
+      if (pi !== hi) {
+        swap(pi, hi);
+        push({
+          range: [lo, hi], ptrs: { lo, hi },
+          marks: { [pi]: 'swap', [hi]: 'swap' },
+          vars: [['swap', `arr[${pi}] <-> arr[${hi}]`]],
+          section: 'partition', line: 0,
+          log: `Move the pivot to the end: swap arr[${pi}] and arr[${hi}] → [${a.join(', ')}]`
+        });
+      }
+    }
+
+    const pivot = a[hi];
+    push({
+      range: [lo, hi], ptrs: { lo, hi, pivot: hi },
+      marks: { [hi]: 'pivot' },
+      vars: [['pivot', pivot], ['lo', lo], ['hi', hi]],
+      section: 'partition', line: 1,
+      log: `<b>pivot = arr[${hi}] = ${pivot}</b>`
+    });
+
+    let i = lo - 1;
+    push({
+      range: [lo, hi], ptrs: { lo, hi, pivot: hi },
+      marks: { [hi]: 'pivot' },
+      vars: [['i', i], ['pivot', pivot]],
+      section: 'partition', line: 2,
+      log: `i = lo - 1 = ${i} — nothing is known to be <= pivot yet`
+    });
+
+    for (let j = lo; j < hi; j++) {
+      counters.comparisons++;
+      const marks = { [hi]: 'pivot', [j]: 'compare' };
+      if (i >= lo) marks[i] = 'iptr';
+      push({
+        range: [lo, hi], ptrs: Object.assign({ j, pivot: hi }, i >= lo ? { i } : {}),
+        marks,
+        vars: [['i', i], ['j', j], ['arr[j]', a[j]], ['pivot', pivot]],
+        section: 'partition', line: 4,
+        log: `Compare <b>arr[${j}] = ${a[j]}</b> with pivot <b>${pivot}</b> → ${a[j] <= pivot ? 'belongs left' : 'stays right'}`
+      });
+
+      if (a[j] <= pivot) {
+        i++;
+        push({
+          range: [lo, hi], ptrs: { i, j, pivot: hi },
+          marks: { [hi]: 'pivot', [j]: 'compare', [i]: 'iptr' },
+          vars: [['i', i], ['j', j]],
+          section: 'partition', line: 5,
+          log: `arr[${j}] <= pivot → grow the "<= pivot" zone: i = ${i}`
+        });
+
+        if (i !== j) {
+          swap(i, j);
+          push({
+            range: [lo, hi], ptrs: { i, j, pivot: hi },
+            marks: { [hi]: 'pivot', [i]: 'swap', [j]: 'swap' },
+            vars: [['i', i], ['j', j]],
+            section: 'partition', line: 6,
+            log: `Swap arr[${i}] and arr[${j}] → [${a.join(', ')}]`
+          });
+        } else {
+          push({
+            range: [lo, hi], ptrs: { i, j, pivot: hi },
+            marks: { [hi]: 'pivot', [i]: 'iptr' },
+            vars: [['i', i], ['j', j]],
+            section: 'partition', line: 6,
+            log: `i === j (${i}) → the element is already in place, no swap needed`
+          });
+        }
+      }
+    }
+
+    // Put the pivot right after the "<= pivot" zone: its final position.
+    const p = i + 1;
+    push({
+      range: [lo, hi], ptrs: Object.assign({ pivot: hi }, i >= lo ? { i } : {}),
+      marks: { [hi]: 'pivot', [p]: 'swap' },
+      vars: [['i + 1', p], ['hi', hi]],
+      section: 'partition', line: 7,
+      log: `Scan done. Swap the pivot into place: arr[${p}] <-> arr[${hi}]`
+    });
+    if (p !== hi) swap(p, hi);
+
+    sorted.add(p);
+    push({
+      range: [lo, hi], ptrs: { p },
+      marks: { [p]: 'sorted' },
+      vars: [['p', p], ['pivot', pivot]],
+      section: 'partition', line: 8,
+      log: `Pivot <b>${pivot}</b> is final at index [${p}] → [${a.join(', ')}]`,
+      logType: 'ok'
+    });
+
+    stack.pop();
+    return p;
+  }
+
+  push({
+    range: [0, n - 1],
+    vars: [['n', n], ['pivot rule', pivotMode]],
+    section: 'quickSort', line: 0,
+    log: `Start quick sort on [${a.join(', ')}] with the <b>${pivotMode}</b> pivot rule`
+  });
+
+  quickSort(0, n - 1);
+
+  for (let x = 0; x < n; x++) sorted.add(x);
+  push({
+    marks: {},
+    vars: [['result', `[${a.join(', ')}]`]],
+    log: `Sorted in ${counters.comparisons} comparisons and ${counters.swaps} swaps (max depth ${counters.maxDepth}).`,
+    logType: 'ok'
+  });
+
+  return steps;
+}
+
+/* ============================================================
+   Rendering
+   ============================================================ */
+const el = id => document.getElementById(id);
+
+function currentStep() {
+  return state.steps[state.idx] || null;
+}
+
+function renderIdle() {
+  render({
+    arr: state.base.slice(),
+    marks: {}, ptrs: {}, vars: [], range: null, aux: null, stack: [],
+    section: null, line: -1, sorted: [],
+    stats: { comparisons: 0, swaps: 0, writes: 0, depth: 0, maxDepth: 0 }
+  });
+  renderLog();
+}
+
+function render(step) {
+  const arr = step.arr;
+  const maxVal = Math.max(1, ...arr);
+  const sortedSet = new Set(step.sorted || []);
+  const range = step.range;
+
+  // ---- bars ----
+  const area = el('arrayArea');
+  area.innerHTML = '';
+  arr.forEach((v, i) => {
+    const col = document.createElement('div');
+    col.className = 'bar-col';
+
+    const badges = document.createElement('div');
+    badges.className = 'col-badges';
+    for (const [name, pos] of Object.entries(step.ptrs || {})) {
+      if (pos === i) {
+        const b = document.createElement('span');
+        b.className = `badge badge-${name.toLowerCase()}`;
+        b.textContent = name === 'pivot' ? 'PIVOT' : name;
+        badges.appendChild(b);
+      }
+    }
+    col.appendChild(badges);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'bar-wrap';
+    const bar = document.createElement('div');
+
+    let cls = '';
+    if (step.marks && step.marks[i]) cls = step.marks[i];
+    else if (sortedSet.has(i)) cls = 'sorted';
+    else if (range && i >= range[0] && i <= range[1]) cls = 'in-range';
+    bar.className = 'bar' + (cls ? ' ' + cls : '');
+    bar.style.height = (14 + 86 * (v / maxVal)) + '%';
+
+    const val = document.createElement('div');
+    val.className = 'bar-value';
+    val.textContent = v;
+    bar.appendChild(val);
+
+    wrap.appendChild(bar);
+    col.appendChild(wrap);
+
+    const idxTag = document.createElement('div');
+    idxTag.className = 'col-index' + (range && i >= range[0] && i <= range[1] ? ' active' : '');
+    idxTag.textContent = i;
+    col.appendChild(idxTag);
+
+    area.appendChild(col);
+  });
+
+  // ---- variable chips ----
+  const varsRow = el('varsRow');
+  varsRow.innerHTML = '';
+  if (range) {
+    const chip = document.createElement('span');
+    chip.className = 'var-chip range-chip';
+    chip.innerHTML = `range <b>[${range[0]}..${range[1]}]</b>`;
+    varsRow.appendChild(chip);
+  }
+  (step.vars || []).forEach(([name, value]) => {
+    const chip = document.createElement('span');
+    chip.className = 'var-chip' + (name === 'pivot' ? ' pivot' : '');
+    chip.innerHTML = `${name} = <b>${value}</b>`;
+    varsRow.appendChild(chip);
+  });
+
+  // ---- auxiliary merge buffers ----
+  renderAux(step.aux);
+
+  // ---- call stack ----
+  const bar = el('stackBar');
+  bar.innerHTML = '<span class="stack-label">Call stack</span>';
+  if (!step.stack || step.stack.length === 0) {
+    const s = document.createElement('span');
+    s.className = 'frame-empty';
+    s.textContent = 'empty';
+    bar.appendChild(s);
+  } else {
+    step.stack.forEach((f, i) => {
+      const d = document.createElement('span');
+      d.className = 'frame' + (i === step.stack.length - 1 ? ' top' : '');
+      d.textContent = f;
+      bar.appendChild(d);
+    });
+  }
+
+  // ---- stats ----
+  const st = step.stats;
+  el('statN').textContent = arr.length;
+  el('statCmp').textContent = st.comparisons;
+  el('statSwap').textContent = st.swaps;
+  el('statWrite').textContent = st.writes;
+  el('statDepth').textContent = `${st.depth} / ${st.maxDepth}`;
+
+  // ---- pseudocode ----
+  renderCode(step.section, step.line);
+}
+
+function renderAux(aux) {
+  const box = el('auxArea');
+  box.innerHTML = '';
+  if (!aux) {
+    const e = document.createElement('div');
+    e.className = 'aux-empty';
+    e.textContent = state.algo === 'merge'
+      ? 'Auxiliary buffers appear here during a merge'
+      : 'Quick sort partitions in place — no auxiliary buffer needed';
+    box.appendChild(e);
+    return;
+  }
+
+  const block = (label, cls, values, ptr, ptrName) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'aux-block';
+
+    const t = document.createElement('div');
+    t.className = 'aux-title ' + cls;
+    t.textContent = label;
+    wrap.appendChild(t);
+
+    const cells = document.createElement('div');
+    cells.className = 'aux-cells';
+    values.forEach((v, i) => {
+      const c = document.createElement('div');
+      let k = 'aux-cell ' + cls;
+      if (i < ptr) k += ' used';
+      else if (i === ptr) k += aux.cmp ? ' active' : ' taken';
+      c.className = k;
+      c.textContent = v;
+      cells.appendChild(c);
+    });
+    wrap.appendChild(cells);
+
+    const p = document.createElement('div');
+    p.className = 'aux-ptr';
+    p.textContent = `${ptrName} = ${ptr}${ptr >= values.length ? '  (exhausted)' : ''}`;
+    wrap.appendChild(p);
+
+    return wrap;
+  };
+
+  box.appendChild(block(`L — arr[${aux.lo}..${aux.mid}]`, 'l', aux.L, aux.i, 'i'));
+  box.appendChild(block(`R — arr[${aux.mid + 1}..${aux.hi}]`, 'r', aux.R, aux.j, 'j'));
+}
+
+function renderCode(activeSection, activeLine) {
+  const view = el('codeView');
+  view.innerHTML = '';
+  SECTIONS[state.algo].forEach(key => {
+    const spec = PSEUDO[key];
+    const block = document.createElement('div');
+    block.className = 'code-block' + (activeSection && activeSection !== key ? ' dim' : '');
+
+    const title = document.createElement('div');
+    title.className = 'code-title';
+    title.textContent = spec.title;
+    block.appendChild(title);
+
+    spec.lines.forEach((line, i) => {
+      const d = document.createElement('div');
+      d.className = 'code-line' + (key === activeSection && i === activeLine ? ' active' : '');
+      d.textContent = line;
+      block.appendChild(d);
+    });
+    view.appendChild(block);
+  });
+}
+
+function renderLog() {
+  const out = el('outputLog');
+  if (!state.steps.length) {
+    out.innerHTML = '<div class="line">Pick an array and press <b>Sort &amp; Animate</b>.</div>';
+    return;
+  }
+  let html = '';
+  for (let i = 0; i <= state.idx && i < state.steps.length; i++) {
+    const s = state.steps[i];
+    if (!s.log) continue;
+    const cls = 'line ' + (s.logType === 'ok' ? 'ok' : s.logType === 'err' ? 'err' : '') +
+                (i === state.idx ? ' now' : '');
+    html += `<div class="${cls}"><b>${i + 1}.</b> ${s.log}</div>`;
+  }
+  out.innerHTML = html;
+  const last = out.querySelector('.now');
+  if (last) last.scrollIntoView({ block: 'nearest' });
+}
+
+function updatePlayer() {
+  const total = state.steps.length;
+  el('stepText').textContent = `Step ${total ? state.idx + 1 : 0}/${total}`;
+  el('progressFill').style.width = total > 1 ? `${(state.idx / (total - 1)) * 100}%` : '0%';
+  el('btnPrev').disabled = state.idx <= 0;
+  el('btnNext').disabled = state.idx >= total - 1;
+  el('btnReset').disabled = state.idx === 0;
+  el('btnEnd').disabled = state.idx >= total - 1;
+  el('btnPlay').disabled = total === 0;
+}
+
+/* ============================================================
+   Playback
+   ============================================================ */
+function applyStep(i) {
+  if (i < 0 || i >= state.steps.length) return;
+  state.idx = i;
+  render(state.steps[i]);
+  renderLog();
+  updatePlayer();
+}
+
+function play() {
+  if (state.playing || !state.steps.length) return;
+  if (state.idx >= state.steps.length - 1) applyStep(0);
+  state.playing = true;
+  el('btnPlay').textContent = '⏸';
+  const interval = Math.max(60, 700 / state.speed);
+  state.timer = setInterval(() => {
+    if (state.idx < state.steps.length - 1) applyStep(state.idx + 1);
+    else pause();
+  }, interval);
+}
+
+function pause() {
+  state.playing = false;
+  el('btnPlay').textContent = '▶';
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+}
+
+function buildSteps(autoPlay) {
+  pause();
+  if (state.base.length < 2) {
+    state.steps = [];
+    state.idx = 0;
+    renderIdle();
+    updatePlayer();
+    el('outputLog').innerHTML = '<div class="line err"><b>!</b> Need at least 2 values to sort.</div>';
+    return;
+  }
+  state.steps = state.algo === 'merge'
+    ? buildMergeSteps(state.base)
+    : buildQuickSteps(state.base, state.pivotMode);
+  state.idx = 0;
+  applyStep(0);
+  if (autoPlay) play();
+}
+
+/* ============================================================
+   Array input helpers
+   ============================================================ */
+function parseArray(text) {
+  const vals = text.split(/[\s,;]+/)
+    .map(s => s.trim())
+    .filter(s => s.length)
+    .map(Number)
+    .filter(v => Number.isFinite(v))
+    .map(v => Math.max(1, Math.min(999, Math.round(v))));
+  return vals.slice(0, 20);
+}
+
+function setArray(vals, message) {
+  state.base = vals;
+  el('arrayInput').value = vals.join(', ');
+  el('sizeSlider').value = Math.min(20, Math.max(2, vals.length));
+  el('sizeVal').textContent = vals.length;
+  state.steps = [];
+  state.idx = 0;
+  pause();
+  renderIdle();
+  updatePlayer();
+  el('outputLog').innerHTML = `<div class="line ok"><b>•</b> ${message}</div>`;
+}
+
+const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+
+function genRandom(n) {
+  return Array.from({ length: n }, () => rnd(5, 99));
+}
+function genReversed(n) {
+  const a = genRandom(n).sort((x, y) => y - x);
+  return a;
+}
+function genNearlySorted(n) {
+  const a = genRandom(n).sort((x, y) => x - y);
+  const swaps = Math.max(1, Math.floor(n / 5));
+  for (let s = 0; s < swaps; s++) {
+    const i = rnd(0, n - 2);
+    [a[i], a[i + 1]] = [a[i + 1], a[i]];
+  }
+  return a;
+}
+function genFewUnique(n) {
+  const pool = [12, 34, 56, 78];
+  return Array.from({ length: n }, () => pool[rnd(0, pool.length - 1)]);
+}
+
+function setAlgo(algo) {
+  state.algo = algo;
+  el('algoMerge').classList.toggle('active', algo === 'merge');
+  el('algoQuick').classList.toggle('active', algo === 'quick');
+  el('pivotRow').style.display = algo === 'quick' ? 'flex' : 'none';
+  el('statAlgo').textContent = algo === 'merge' ? 'Merge Sort' : 'Quick Sort';
+  el('algoHint').innerHTML = HINTS[algo];
+
+  const box = el('complexityBox');
+  box.innerHTML = '';
+  COMPLEXITY[algo].forEach(([k, v]) => {
+    const d = document.createElement('div');
+    d.innerHTML = `<span>${k}</span><b>${v}</b>`;
+    box.appendChild(d);
+  });
+
+  state.steps = [];
+  state.idx = 0;
+  pause();
+  renderIdle();
+  updatePlayer();
+}
+
+/* ============================================================
+   Wiring
+   ============================================================ */
+document.addEventListener('DOMContentLoaded', () => {
+  setAlgo('merge');
+  setArray(parseArray(el('arrayInput').value), 'Loaded array. Press "Sort & Animate" to run.');
+
+  el('algoMerge').onclick = () => setAlgo('merge');
+  el('algoQuick').onclick = () => setAlgo('quick');
+  el('pivotMode').onchange = e => {
+    state.pivotMode = e.target.value;
+    state.steps = []; state.idx = 0;
+    pause(); renderIdle(); updatePlayer();
+  };
+
+  el('btnApply').onclick = () => {
+    const vals = parseArray(el('arrayInput').value);
+    if (vals.length < 2) {
+      el('outputLog').innerHTML = '<div class="line err"><b>!</b> Enter at least 2 numbers (max 20).</div>';
+      return;
+    }
+    setArray(vals, `Applied array of ${vals.length} values.`);
+  };
+  el('arrayInput').addEventListener('keydown', e => { if (e.key === 'Enter') el('btnApply').click(); });
+
+  el('sizeSlider').oninput = e => { el('sizeVal').textContent = e.target.value; };
+  const size = () => parseInt(el('sizeSlider').value, 10);
+
+  el('btnRandom').onclick    = () => setArray(genRandom(size()), `Generated ${size()} random values.`);
+  el('btnReversed').onclick  = () => setArray(genReversed(size()), `Generated a reversed array (quick sort worst case for a first/last pivot).`);
+  el('btnNearly').onclick    = () => setArray(genNearlySorted(size()), `Generated a nearly sorted array.`);
+  el('btnFewUnique').onclick = () => setArray(genFewUnique(size()), `Generated an array with few unique values.`);
+
+  el('btnSort').onclick      = () => buildSteps(true);
+  el('btnBuildOnly').onclick = () => buildSteps(false);
+  el('btnRestore').onclick   = () => setArray(state.base.slice(), 'Restored the original array.');
+
+  el('btnPlay').onclick  = () => (state.playing ? pause() : (state.steps.length ? play() : buildSteps(true)));
+  el('btnNext').onclick  = () => { pause(); applyStep(state.idx + 1); };
+  el('btnPrev').onclick  = () => { pause(); applyStep(state.idx - 1); };
+  el('btnReset').onclick = () => { pause(); applyStep(0); };
+  el('btnEnd').onclick   = () => { pause(); applyStep(state.steps.length - 1); };
+
+  el('speedSlider').oninput = e => {
+    state.speed = parseFloat(e.target.value);
+    el('speedVal').textContent = `${state.speed.toFixed(2)}x`;
+    if (state.playing) { pause(); play(); }
+  };
+
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input, select, textarea')) return;
+    if (e.code === 'Space') { e.preventDefault(); state.playing ? pause() : (state.steps.length ? play() : buildSteps(true)); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); pause(); applyStep(state.idx + 1); }
+    else if (e.key === 'ArrowLeft')  { e.preventDefault(); pause(); applyStep(state.idx - 1); }
+  });
+});
+</script>
+</body>
+</html>
